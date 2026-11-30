@@ -5,6 +5,8 @@ import {
   Building2,
   Bus,
   ChevronDown,
+  ChevronsDown,
+  Mouse,
   MapPin,
   Calendar,
   ArrowLeftRight,
@@ -494,6 +496,11 @@ export const RodoviarioView: React.FC<RodoviarioViewProps> = ({
   const destinationRef = useRef<HTMLDivElement>(null);
   const originInputRef = useRef<HTMLInputElement>(null);
   const destinationInputRef = useRef<HTMLInputElement>(null);
+  const loadMoreSectionRef = useRef<HTMLDivElement>(null);
+
+  const handleScrollToMoreResults = () => {
+    loadMoreSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
 
   // =========================================================================
   // INITIALIZATION & CONFIG LOAD
@@ -2147,6 +2154,30 @@ export const RodoviarioView: React.FC<RodoviarioViewProps> = ({
                     </>
                   )}
                 </div>
+
+                {/* Indicador visual sutil para desktop (mouse) e mobile (seta) quando existem mais horários abaixo */}
+                {remainingResultsCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleScrollToMoreResults}
+                    className="mt-2.5 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-50/90 hover:bg-amber-100/80 border border-amber-200/90 text-xs font-semibold text-amber-950 transition-colors cursor-pointer"
+                    title="Clique para ir até os demais horários disponíveis"
+                  >
+                    <Mouse size={14} className="hidden sm:block text-[#C8102E] shrink-0" />
+                    <ChevronsDown
+                      size={14}
+                      className="text-[#C8102E] shrink-0 motion-safe:animate-bounce"
+                    />
+                    <span className="hidden sm:inline">
+                      Role a página para ver mais{' '}
+                      <strong className="font-mono tabular-nums">+{remainingResultsCount}</strong> horários abaixo
+                    </span>
+                    <span className="sm:hidden">
+                      Deslize para ver mais{' '}
+                      <strong className="font-mono tabular-nums">+{remainingResultsCount}</strong> horários
+                    </span>
+                  </button>
+                )}
               </div>
 
               {/* Mobile Filter Toggle + Sort Dropdown */}
@@ -2450,48 +2481,117 @@ export const RodoviarioView: React.FC<RodoviarioViewProps> = ({
                 );
               })}
 
-              {/* Botão sutil "Ver mais" para evitar rolagem excessiva */}
+              {/* Conector visual + Bloco intuitivo "Ver mais" com barra de progresso */}
               {filteredAndSortedOptions.length > INITIAL_VISIBLE_RESULTS && (
-                <div className="bg-white/95 rounded-2xl border border-slate-300/80 px-4 py-3.5 sm:px-5 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-2xs">
-                  <span className="text-xs text-slate-600 text-center sm:text-left">
-                    Mostrando{' '}
-                    <strong className="font-mono tabular-nums text-slate-900">{visibleOptions.length}</strong> de{' '}
-                    <strong className="font-mono tabular-nums text-slate-900">
-                      {filteredAndSortedOptions.length}
-                    </strong>{' '}
-                    horários encontrados
-                  </span>
+                <div ref={loadMoreSectionRef} className="pt-1 space-y-2.5">
+                  {remainingResultsCount > 0 && (
+                    <div className="flex flex-col items-center justify-center gap-1 text-slate-500 py-1">
+                      <span className="w-px h-3 bg-gradient-to-b from-slate-200 to-slate-400" />
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-medium text-slate-600 shadow-2xs">
+                        <Mouse size={12} className="hidden sm:block text-[#C8102E] shrink-0" />
+                        <ChevronsDown
+                          size={13}
+                          className="text-[#C8102E] shrink-0 motion-safe:animate-bounce"
+                        />
+                        <span>
+                          Mais{' '}
+                          <strong className="font-mono tabular-nums text-slate-900">
+                            {remainingResultsCount}
+                          </strong>{' '}
+                          {remainingResultsCount === 1 ? 'horário disponível' : 'horários disponíveis'} abaixo
+                        </span>
+                      </span>
+                    </div>
+                  )}
 
-                  <div className="flex items-center justify-center gap-2.5 flex-wrap w-full sm:w-auto">
-                    {remainingResultsCount > 0 ? (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setVisibleResultsCount((prev) => prev + RESULTS_PAGE_STEP)
-                          }
-                          className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-red-50/70 border border-slate-300/90 hover:border-[#C8102E]/40 text-xs font-bold text-slate-800 hover:text-[#C8102E] transition-all cursor-pointer"
-                        >
-                          <ChevronDown size={14} className="text-[#C8102E]" />
-                          <span>Ver mais (+{nextResultsBatchCount})</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setVisibleResultsCount(filteredAndSortedOptions.length)}
-                          className="text-xs font-semibold text-slate-500 hover:text-[#C8102E] underline decoration-slate-300 px-2 py-1 cursor-pointer transition-colors"
-                        >
-                          Ver todos ({filteredAndSortedOptions.length})
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setVisibleResultsCount(INITIAL_VISIBLE_RESULTS)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-300/90 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
-                      >
-                        <span>Mostrar apenas os 5 primeiros</span>
-                      </button>
-                    )}
+                  <div className="bg-white/95 rounded-2xl border border-slate-300/80 px-4 py-4 sm:px-5 space-y-3 shadow-sm">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                      <span className="text-slate-700 text-center sm:text-left font-medium">
+                        Mostrando{' '}
+                        <strong className="font-mono tabular-nums text-slate-900">
+                          {visibleOptions.length}
+                        </strong>{' '}
+                        de{' '}
+                        <strong className="font-mono tabular-nums text-slate-900">
+                          {filteredAndSortedOptions.length}
+                        </strong>{' '}
+                        horários encontrados
+                        {remainingResultsCount > 0 && (
+                          <span className="text-slate-500">
+                            {' '}
+                            · faltam{' '}
+                            <strong className="font-mono tabular-nums text-[#C8102E]">
+                              +{remainingResultsCount}
+                            </strong>
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-[11px] font-mono tabular-nums text-slate-500 text-center sm:text-right">
+                        {Math.round(
+                          (visibleOptions.length / Math.max(1, filteredAndSortedOptions.length)) * 100
+                        )}
+                        % carregado
+                      </span>
+                    </div>
+
+                    {/* Barra de progresso discreta */}
+                    <div
+                      className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden border border-slate-200/70"
+                      aria-hidden="true"
+                    >
+                      <div
+                        className="h-full bg-gradient-to-r from-[#C8102E] to-[#DB8902] rounded-full transition-all duration-300"
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.round(
+                              (visibleOptions.length / Math.max(1, filteredAndSortedOptions.length)) * 100
+                            )
+                          )}%`,
+                        }}
+                      />
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-2.5 pt-0.5">
+                      {remainingResultsCount > 0 ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setVisibleResultsCount((prev) => prev + RESULTS_PAGE_STEP)
+                            }
+                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-[#C8102E] text-white text-xs font-bold tracking-wide transition-colors cursor-pointer shadow-xs"
+                          >
+                            <ChevronsDown size={15} className="shrink-0" />
+                            <span>
+                              Mostrar mais {nextResultsBatchCount}{' '}
+                              {nextResultsBatchCount === 1 ? 'horário' : 'horários'}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setVisibleResultsCount(filteredAndSortedOptions.length)}
+                            className="text-xs font-semibold text-slate-600 hover:text-[#C8102E] underline decoration-slate-300 px-3 py-1.5 cursor-pointer transition-colors"
+                          >
+                            Ver todos os {filteredAndSortedOptions.length} horários
+                          </button>
+                        </>
+                      ) : (
+                        <div className="w-full flex flex-col sm:flex-row items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-emerald-700 inline-flex items-center gap-1.5">
+                            <CheckCircle2 size={14} className="shrink-0" />
+                            <span>Todos os {filteredAndSortedOptions.length} horários estão visíveis</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setVisibleResultsCount(INITIAL_VISIBLE_RESULTS)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-300/90 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                          >
+                            <span>Recolher para os 5 primeiros</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
