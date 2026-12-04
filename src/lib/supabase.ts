@@ -1009,10 +1009,20 @@ export interface PropostaAceiteCustomizacao {
   feedback_aprovado_texto: string;
 }
 
+export interface PropostaDecisaoCliente {
+  decisao: 'aprovada' | 'em_negociacao' | 'arquivada';
+  data_hora: string;
+  responsavel_nome: string;
+  responsavel_cargo?: string;
+  responsavel_email?: string;
+  mensagem?: string;
+}
+
 export interface PropostaConfigPersonalizacao {
   visibilidade: PropostaSecoesVisibilidade;
   textos: PropostaSecoesTextos;
   aceite: PropostaAceiteCustomizacao;
+  decisao_cliente?: PropostaDecisaoCliente | null;
 }
 
 export const DEFAULT_PROPOSTA_CONFIG: PropostaConfigPersonalizacao = {
@@ -1073,7 +1083,6 @@ export const DEFAULT_PROPOSTA_CONFIG: PropostaConfigPersonalizacao = {
   },
 };
 
-/** Mescla com segurança a configuração salva com os textos e flags padrão */
 export const resolvePropostaConfig = (
   raw?: Partial<PropostaConfigPersonalizacao> | null
 ): PropostaConfigPersonalizacao => ({
@@ -1089,7 +1098,46 @@ export const resolvePropostaConfig = (
     ...DEFAULT_PROPOSTA_CONFIG.aceite,
     ...(raw?.aceite || {}),
   },
+  decisao_cliente: raw?.decisao_cliente ?? null,
 });
+
+/**
+ * Extrai a decisão e observação registrada pelo cliente na formalização eletrônica.
+ * Prioriza o objeto estruturado e faz fallback para o bloco salvo em observacoes_finais.
+ */
+export const extractPropostaClientDecision = (
+  proposta: Pick<PropostaComercial, 'status' | 'observacoes_finais' | 'config_personalizacao'>
+): PropostaDecisaoCliente | null => {
+  const structured = proposta.config_personalizacao?.decisao_cliente;
+  if (structured && structured.responsavel_nome) {
+    return structured;
+  }
+
+  const obs = proposta.observacoes_finais || '';
+  const blockMatch =
+    /\[(ACEITE DIGITAL CONFIRMADO|SOLICITAÇÃO DE AJUSTE|PROPOSTA RECUSADA)[^\]]*em\s+([^\]]+)\]([\s\S]*)$/i.exec(
+      obs
+    );
+  if (!blockMatch) return null;
+
+  const headerType = blockMatch[1].toUpperCase();
+  const decisao: PropostaDecisaoCliente['decisao'] = headerType.includes('ACEITE')
+    ? 'aprovada'
+    : headerType.includes('AJUSTE')
+    ? 'em_negociacao'
+    : 'arquivada';
+
+  const body = blockMatch[3] || '';
+  const respMatch = /Respons[áa]vel:\s*([^\n]+)/i.exec(body);
+  const msgMatch = /Mensagem do Cliente:\s*"([\s\S]*?)"/i.exec(body);
+
+  return {
+    decisao,
+    data_hora: blockMatch[2].trim(),
+    responsavel_nome: respMatch ? respMatch[1].trim() : 'Cliente',
+    mensagem: msgMatch ? msgMatch[1].trim() : undefined,
+  };
+};
 
 export interface PropostaComercial {
   id: string;
@@ -1576,6 +1624,17 @@ export const registerPropostaClientDecision = async (params: {
     .replace(/\n*\[(ACEITE DIGITAL CONFIRMADO|SOLICITAÇÃO DE AJUSTE|PROPOSTA RECUSADA)[\s\S]*$/i, '')
     .trim();
 
+  const decisaoEstruturada: PropostaDecisaoCliente = {
+    decisao: params.decision,
+    data_hora: nowBr,
+    responsavel_nome: params.responsavelNome.trim(),
+    responsavel_cargo: params.responsavelCargo?.trim() || undefined,
+    responsavel_email: params.responsavelEmail?.trim() || undefined,
+    mensagem: params.mensagem?.trim() || undefined,
+  };
+
+  const resolvedConfig = resolvePropostaConfig(params.proposta.config_personalizacao);
+
   const updatedProposta: PropostaComercial = {
     ...params.proposta,
     status: params.decision,
@@ -1583,6 +1642,10 @@ export const registerPropostaClientDecision = async (params: {
     contato_cargo: params.responsavelCargo?.trim() || params.proposta.contato_cargo,
     contato_email: params.responsavelEmail?.trim() || params.proposta.contato_email,
     observacoes_finais: baseObs ? `${baseObs}\n\n${auditBlock}` : auditBlock,
+    config_personalizacao: {
+      ...resolvedConfig,
+      decisao_cliente: decisaoEstruturada,
+    },
   };
 
   return savePropostaComercial(updatedProposta);

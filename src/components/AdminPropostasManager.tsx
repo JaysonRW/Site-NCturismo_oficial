@@ -4,6 +4,7 @@ import {
   PropostaModulo,
   PropostaItemComercial,
   PropostaConfigPersonalizacao,
+  PropostaDecisaoCliente,
   DEFAULT_PROPOSTA_CONFIG,
   DEFAULT_PROPOSTA_MODULOS,
   DEFAULT_ETAPAS_IMPLANTACAO,
@@ -11,6 +12,7 @@ import {
   DEFAULT_TERMOS_PROPOSTA,
   PROPOSTAS_SQL_SCHEMA,
   resolvePropostaConfig,
+  extractPropostaClientDecision,
   getPropostasComerciais,
   savePropostaComercial,
   deletePropostaComercial,
@@ -61,6 +63,49 @@ import {
 interface AdminPropostasManagerProps {
   notify: (message: string, type?: 'success' | 'error') => void;
 }
+
+const ClientDecisionAlertBox: React.FC<{ decision: PropostaDecisaoCliente }> = ({ decision }) => {
+  const isApproved = decision.decisao === 'aprovada';
+  const isNegotiation = decision.decisao === 'em_negociacao';
+  const containerClass = isApproved
+    ? 'bg-emerald-500/10 border-emerald-400/35 text-emerald-100'
+    : isNegotiation
+    ? 'bg-amber-500/10 border-amber-400/35 text-amber-100'
+    : 'bg-red-500/10 border-red-400/35 text-red-100';
+
+  const titleLabel = isApproved
+    ? 'Aceite Digital Registrado pelo Cliente'
+    : isNegotiation
+    ? 'Solicitação de Ajuste Registrada pelo Cliente'
+    : 'Recusa / Adiamento Registrado pelo Cliente';
+
+  return (
+    <div className={`mt-3 p-3.5 rounded-xl border space-y-1.5 text-xs ${containerClass}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-bold uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+          <MessageCircle size={13} className="shrink-0" />
+          <span>{titleLabel}</span>
+        </span>
+        <span className="font-mono text-[11px] opacity-80">{decision.data_hora}</span>
+      </div>
+      <div className="text-[11px] opacity-90">
+        <strong>Responsável:</strong> {decision.responsavel_nome}
+        {decision.responsavel_cargo ? ` (${decision.responsavel_cargo})` : ''}
+        {decision.responsavel_email ? ` · ${decision.responsavel_email}` : ''}
+      </div>
+      <div className="pt-1 text-xs leading-relaxed bg-black/25 rounded-lg px-3 py-2 border border-white/10">
+        <strong className="block text-[10px] uppercase tracking-wider opacity-75 mb-0.5">
+          Observação / Mensagem do Cliente:
+        </strong>
+        {decision.mensagem ? (
+          <span className="italic">"{decision.mensagem}"</span>
+        ) : (
+          <span className="opacity-70 italic">Nenhuma observação adicional preenchida.</span>
+        )}
+      </div>
+    </div>
+  );
+};
 
 export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ notify }) => {
   const [propostas, setPropostas] = useState<PropostaComercial[]>([]);
@@ -277,7 +322,10 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
         contato_email: '',
         contato_telefone: '',
         observacoes_finais: baseCleanObs,
-        config_personalizacao: resolvePropostaConfig(templateModalSource.config_personalizacao),
+        config_personalizacao: {
+          ...resolvePropostaConfig(templateModalSource.config_personalizacao),
+          decisao_cliente: null,
+        },
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
@@ -322,7 +370,10 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
       contato_telefone: '',
       data_emissao: new Date().toISOString().slice(0, 10),
       observacoes_finais: baseCleanObs,
-      config_personalizacao: resolvePropostaConfig(template.config_personalizacao),
+      config_personalizacao: {
+        ...resolvePropostaConfig(template.config_personalizacao),
+        decisao_cliente: null,
+      },
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
@@ -1115,6 +1166,12 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
             );
           })}
         </div>
+
+        {/* Retorno / Observações do Cliente (se já respondeu pelo link público) */}
+        {(() => {
+          const clientDecision = extractPropostaClientDecision(currentProposta);
+          return clientDecision ? <ClientDecisionAlertBox decision={clientDecision} /> : null;
+        })()}
 
         {/* =====================================================================
             STEP 1: DADOS DO CLIENTE, LOGO & PADRONIZAÇÃO VISUAL
@@ -2957,12 +3014,13 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
       <div className="grid grid-cols-1 gap-4">
         {filteredPropostas.map((prop) => {
           const activeModulesCount = (prop.modulos || []).filter((m) => m.selecionado).length;
+          const clientDecision = extractPropostaClientDecision(prop);
           return (
             <div
               key={prop.id}
-              className="bg-[#0c0e12] border border-white/10 hover:border-nc-orange/40 rounded-2xl p-6 transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-6"
+              className="bg-[#0c0e12] border border-white/10 hover:border-nc-orange/40 rounded-2xl p-6 transition-all flex flex-col lg:flex-row lg:items-start justify-between gap-6"
             >
-              <div className="flex items-start gap-4">
+              <div className="flex items-start gap-4 flex-1 min-w-0">
                 {/* Client Logo or Avatar */}
                 <div className="w-14 h-14 rounded-2xl bg-white flex items-center justify-center p-2 border border-white/20 shrink-0 overflow-hidden">
                   {prop.cliente_logo_url ? (
@@ -2978,7 +3036,7 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
                   )}
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <span className="font-mono text-xs font-bold text-nc-orange">
                       {prop.codigo_proposta}
@@ -3012,6 +3070,8 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
                       {activeModulesCount} Produtos/Ativos Consultivos no Escopo
                     </span>
                   </div>
+
+                  {clientDecision && <ClientDecisionAlertBox decision={clientDecision} />}
                 </div>
               </div>
 
