@@ -3,11 +3,14 @@ import {
   PropostaComercial,
   PropostaModulo,
   PropostaItemComercial,
+  PropostaConfigPersonalizacao,
+  DEFAULT_PROPOSTA_CONFIG,
   DEFAULT_PROPOSTA_MODULOS,
   DEFAULT_ETAPAS_IMPLANTACAO,
   DEFAULT_ITENS_COMERCIAIS,
   DEFAULT_TERMOS_PROPOSTA,
   PROPOSTAS_SQL_SCHEMA,
+  resolvePropostaConfig,
   getPropostasComerciais,
   savePropostaComercial,
   deletePropostaComercial,
@@ -17,20 +20,25 @@ import {
 } from '../lib/supabase';
 import { PropostaApresentacaoView } from './PropostaApresentacaoView';
 import {
+  BookmarkPlus,
   Briefcase,
   Building2,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
   Cpu,
   Database,
   Edit3,
   ExternalLink,
   Eye,
+  EyeOff,
+  FileCheck2,
   FileSpreadsheet,
   FileText,
   Handshake,
   Layers,
+  LayoutTemplate,
   Mail,
   MessageCircle,
   Plus,
@@ -70,6 +78,9 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
   const [showImportLeadModal, setShowImportLeadModal] = useState(false);
   const [sendModalProposta, setSendModalProposta] = useState<PropostaComercial | null>(null);
   const [copiedModalLink, setCopiedModalLink] = useState(false);
+  const [templateModalSource, setTemplateModalSource] = useState<PropostaComercial | null>(null);
+  const [templateNameInput, setTemplateNameInput] = useState('');
+  const [savingTemplate, setSavingTemplate] = useState(false);
 
   // Current editing proposal state
   const createBlankProposal = (nextNumber: number): PropostaComercial => {
@@ -79,6 +90,8 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
       id: `prop_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       codigo_proposta: `NC-${year}-${padded}`,
       status: 'rascunho',
+      is_modelo: false,
+      modelo_nome: null,
       cliente_nome: '',
       cliente_cnpj: '',
       cliente_segmento: 'Corporativo / Serviços',
@@ -94,11 +107,12 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
       consultor_telefone: '(41) 3281-1153',
       data_emissao: new Date().toISOString().slice(0, 10),
       validade_dias: 15,
+      validade_texto: '',
       titulo_apresentacao: 'Proposta de Gestão Consultiva de Viagens, Despesas & Ativos Tecnológicos',
       subtitulo_apresentacao:
-        'Da primeira reserva à gestão completa: governança financeira, tecnologia OBT/Expense integrada ao seu ERP e suporte humano 24/7 com a solidez de 37 anos da NC Turismo.',
+        'Da primeira reserva à gestão completa: governança financeira, tecnologia OBT/Expense integrada ao seu ERP e suporte humano 24/7 com a solidez da NC Turismo Desde 1989.',
       carta_introducao:
-        'Prezada Diretoria,\n\nÉ uma satisfação apresentar a proposta estruturada da NC Turismo para apoiar a gestão de viagens e despesas corporativas da sua organização.\n\nCom 37 anos de atuação no mercado brasileiro, unimos nossos ativos tecnológicos (plataformas OBT, Gestão de Despesas e BI Executivo) a um atendimento consultivo 100% próprio. Nosso objetivo é proporcionar controle financeiro absoluto, redução comprovada de custos (saving) e tranquilidade total para seus viajantes e gestores.',
+        'Prezada Diretoria,\n\nÉ uma satisfação apresentar a proposta estruturada da NC Turismo para apoiar a gestão de viagens e despesas corporativas da sua organização.\n\nAtuando Desde 1989 no mercado brasileiro, unimos nossos ativos tecnológicos (plataformas OBT, Gestão de Despesas e BI Executivo) a um atendimento consultivo 100% próprio. Nosso objetivo é proporcionar controle financeiro absoluto, redução comprovada de custos (saving) e tranquilidade total para seus viajantes e gestores.',
       diagnostico_cenario:
         'Através da nossa metodologia consultiva, estruturamos fluxos digitais que eliminam planilhas manuais, centralizam prestações de contas, aplicam preventivamente a política de viagens da empresa e integram os centros de custo diretamente ao seu sistema financeiro/ERP.',
       objetivos_estrategicos: [
@@ -119,6 +133,7 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
       termos_condicoes: DEFAULT_TERMOS_PROPOSTA,
       observacoes_finais:
         'Todos os parâmetros técnicos, integrações e fluxos de alçada podem ser customizados sob medida durante o kickoff de implantação.',
+      config_personalizacao: JSON.parse(JSON.stringify(DEFAULT_PROPOSTA_CONFIG)),
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString()
     };
@@ -146,26 +161,180 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
     loadAll();
   }, []);
 
+  const regularPropostas = propostas.filter((p) => !p.is_modelo);
+  const templatePropostas = propostas.filter((p) => Boolean(p.is_modelo));
+
+  const currentConfig: PropostaConfigPersonalizacao = resolvePropostaConfig(
+    currentProposta.config_personalizacao
+  );
+
+  const updateConfigVisibilidade = (
+    field: keyof PropostaConfigPersonalizacao['visibilidade'],
+    value: boolean
+  ) => {
+    setCurrentProposta((prev) => {
+      const resolved = resolvePropostaConfig(prev.config_personalizacao);
+      return {
+        ...prev,
+        config_personalizacao: {
+          ...resolved,
+          visibilidade: { ...resolved.visibilidade, [field]: value },
+        },
+      };
+    });
+  };
+
+  const updateConfigTexto = (
+    field: keyof PropostaConfigPersonalizacao['textos'],
+    value: string
+  ) => {
+    setCurrentProposta((prev) => {
+      const resolved = resolvePropostaConfig(prev.config_personalizacao);
+      return {
+        ...prev,
+        config_personalizacao: {
+          ...resolved,
+          textos: { ...resolved.textos, [field]: value },
+        },
+      };
+    });
+  };
+
+  const updateConfigAceite = (
+    field: keyof PropostaConfigPersonalizacao['aceite'],
+    value: string
+  ) => {
+    setCurrentProposta((prev) => {
+      const resolved = resolvePropostaConfig(prev.config_personalizacao);
+      return {
+        ...prev,
+        config_personalizacao: {
+          ...resolved,
+          aceite: { ...resolved.aceite, [field]: value },
+        },
+      };
+    });
+  };
+
   const handleStartNew = () => {
-    const nextNum = propostas.length + 1;
+    const nextNum = regularPropostas.length + 1;
     setCurrentProposta(createBlankProposal(nextNum));
     setEditorStep('cliente');
     setViewMode('edit');
   };
 
   const handleEditProposta = (prop: PropostaComercial) => {
-    setCurrentProposta(JSON.parse(JSON.stringify(prop)));
+    const cloned: PropostaComercial = JSON.parse(JSON.stringify(prop));
+    cloned.config_personalizacao = resolvePropostaConfig(cloned.config_personalizacao);
+    setCurrentProposta(cloned);
     setEditorStep('cliente');
     setViewMode('edit');
   };
 
   const handlePreviewProposta = (prop: PropostaComercial) => {
-    setCurrentProposta(JSON.parse(JSON.stringify(prop)));
+    const cloned: PropostaComercial = JSON.parse(JSON.stringify(prop));
+    cloned.config_personalizacao = resolvePropostaConfig(cloned.config_personalizacao);
+    setCurrentProposta(cloned);
     setViewMode('preview');
   };
 
+  const handleOpenSaveTemplateModal = (sourceProp: PropostaComercial) => {
+    setTemplateModalSource(JSON.parse(JSON.stringify(sourceProp)));
+    setTemplateNameInput(
+      sourceProp.modelo_nome?.trim() ||
+        (sourceProp.cliente_nome
+          ? `Modelo – ${sourceProp.cliente_nome.trim()}`
+          : 'Modelo de Parceria Institucional – NC Benefícios Viagens')
+    );
+  };
+
+  const handleConfirmSaveTemplate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!templateModalSource) return;
+    const nomeModelo = templateNameInput.trim();
+    if (!nomeModelo) {
+      notify('Informe um nome para identificar o modelo reutilizável.', 'error');
+      return;
+    }
+
+    setSavingTemplate(true);
+    try {
+      const baseCleanObs = (templateModalSource.observacoes_finais || '')
+        .replace(/\n*\[(ACEITE DIGITAL CONFIRMADO|SOLICITAÇÃO DE AJUSTE|PROPOSTA RECUSADA)[\s\S]*$/i, '')
+        .trim();
+
+      const modeloProposta: PropostaComercial = {
+        ...JSON.parse(JSON.stringify(templateModalSource)),
+        id: `mod_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        codigo_proposta: `MOD-${Date.now().toString().slice(-6)}`,
+        status: 'rascunho',
+        is_modelo: true,
+        modelo_nome: nomeModelo,
+        cliente_nome: nomeModelo,
+        cliente_cnpj: '',
+        cliente_logo_url: '',
+        contato_nome: '',
+        contato_email: '',
+        contato_telefone: '',
+        observacoes_finais: baseCleanObs,
+        config_personalizacao: resolvePropostaConfig(templateModalSource.config_personalizacao),
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      const res = await savePropostaComercial(modeloProposta);
+      await loadAll();
+      setTemplateModalSource(null);
+      if (res.syncedSupabase) {
+        notify(`Modelo "${nomeModelo}" salvo na nuvem e pronto para reutilização!`);
+      } else {
+        notify(
+          `Modelo salvo localmente, mas falhou ao sincronizar no Supabase: ${res.errorMsg || 'verifique a conexão'}`,
+          'error'
+        );
+      }
+    } catch (err: any) {
+      notify('Erro ao salvar modelo: ' + (err?.message || 'tente novamente'), 'error');
+    } finally {
+      setSavingTemplate(false);
+    }
+  };
+
+  const handleUseTemplate = (template: PropostaComercial) => {
+    const nextNum = regularPropostas.length + 1;
+    const year = new Date().getFullYear();
+    const baseCleanObs = (template.observacoes_finais || '')
+      .replace(/\n*\[(ACEITE DIGITAL CONFIRMADO|SOLICITAÇÃO DE AJUSTE|PROPOSTA RECUSADA)[\s\S]*$/i, '')
+      .trim();
+
+    const newFromTemplate: PropostaComercial = {
+      ...JSON.parse(JSON.stringify(template)),
+      id: `prop_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      codigo_proposta: `NC-${year}-${String(nextNum).padStart(3, '0')}`,
+      status: 'rascunho',
+      is_modelo: false,
+      modelo_nome: null,
+      cliente_nome: '',
+      cliente_cnpj: '',
+      cliente_logo_url: '',
+      contato_nome: '',
+      contato_email: '',
+      contato_telefone: '',
+      data_emissao: new Date().toISOString().slice(0, 10),
+      observacoes_finais: baseCleanObs,
+      config_personalizacao: resolvePropostaConfig(template.config_personalizacao),
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+
+    setCurrentProposta(newFromTemplate);
+    setEditorStep('cliente');
+    setViewMode('edit');
+    notify(`Modelo "${template.modelo_nome || template.cliente_nome}" carregado! Preencha os dados do próximo cliente.`);
+  };
+
   const handleDuplicateProposta = async (prop: PropostaComercial) => {
-    const nextNum = propostas.length + 1;
+    const nextNum = regularPropostas.length + 1;
     const year = new Date().getFullYear();
     const copy: PropostaComercial = {
       ...JSON.parse(JSON.stringify(prop)),
@@ -173,23 +342,32 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
       codigo_proposta: `NC-${year}-${String(nextNum).padStart(3, '0')}`,
       cliente_nome: `${prop.cliente_nome} (Cópia)`,
       status: 'rascunho',
+      is_modelo: false,
+      modelo_nome: null,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString()
     };
-    await savePropostaComercial(copy);
+    const res = await savePropostaComercial(copy);
     await loadAll();
-    notify('Proposta duplicada com sucesso! Você já pode editá-la.');
+    if (res.syncedSupabase) {
+      notify('Proposta duplicada e salva com sucesso!');
+    } else {
+      notify('Proposta duplicada localmente, mas houve falha ao sincronizar no Supabase.', 'error');
+    }
   };
 
-  const handleDeleteProposta = async (id: string) => {
-    if (!window.confirm('Deseja realmente excluir esta proposta comercial?')) return;
+  const handleDeleteProposta = async (id: string, isModel = false) => {
+    const confirmMsg = isModel
+      ? 'Deseja realmente excluir este modelo reutilizável?'
+      : 'Deseja realmente excluir esta proposta comercial?';
+    if (!window.confirm(confirmMsg)) return;
     await deletePropostaComercial(id);
     await loadAll();
-    notify('Proposta comercial removida.');
+    notify(isModel ? 'Modelo reutilizável removido.' : 'Proposta comercial removida.');
   };
 
   const handleSaveCurrent = async (goToPreview = false, openSendAfterSave = false) => {
-    if (!currentProposta.cliente_nome.trim()) {
+    if (!currentProposta.is_modelo && !currentProposta.cliente_nome.trim()) {
       notify('Informe o nome da empresa/cliente na Aba 1 antes de salvar.', 'error');
       setEditorStep('cliente');
       return;
@@ -203,7 +381,10 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
       if (res.syncedSupabase) {
         notify('Proposta salva e sincronizada no banco Supabase com sucesso!');
       } else {
-        notify('Proposta salva com sucesso!');
+        notify(
+          `Atenção: salvo apenas localmente. Erro ao gravar no Supabase: ${res.errorMsg || 'verifique as colunas da tabela'}.`,
+          'error'
+        );
       }
       if (goToPreview) {
         setViewMode('preview');
@@ -223,6 +404,12 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
     // Garante que a proposta esteja persistida no Supabase antes de gerar o link para o cliente
     const res = await savePropostaComercial(prop);
     await loadAll();
+    if (!res.syncedSupabase) {
+      notify(
+        `Aviso: falha ao sincronizar alterações no Supabase (${res.errorMsg || 'conexão'}). O cliente pode ver a versão anterior pelo link.`,
+        'error'
+      );
+    }
     setSendModalProposta(res.proposta);
     setCopiedModalLink(false);
   };
@@ -271,15 +458,68 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
       contato_telefone: lead.telefone || prev.contato_telefone,
       cliente_segmento: lead.tipo_organizacao || prev.cliente_segmento,
       cliente_volume_mensal: lead.quantidade_pessoas ? `${lead.quantidade_pessoas} colaboradores/viajantes` : prev.cliente_volume_mensal,
-      carta_introducao: `Prezado(a) ${lead.nome} e Diretoria da ${lead.empresa},\n\nÉ uma honra apresentar a proposta consultiva da NC Turismo desenhada especificamente para apoiar a gestão de viagens, despesas e benefícios da ${lead.empresa}.\n\nCom 37 anos de atuação sólida no mercado brasileiro, combinamos nossos ativos tecnológicos (OBT, Expense Management e BI Executivo) a um atendimento consultivo 100% próprio, garantindo governança, redução real de custos e suporte 24/7.`
+      carta_introducao: `Prezado(a) ${lead.nome} e Diretoria da ${lead.empresa},\n\nÉ uma honra apresentar a proposta consultiva da NC Turismo desenhada especificamente para apoiar a gestão de viagens, despesas e benefícios da ${lead.empresa}.\n\nAtuando Desde 1989 no mercado brasileiro, combinamos nossos ativos tecnológicos (OBT, Expense Management e BI Executivo) a um atendimento consultivo 100% próprio, garantindo governança, redução real de custos e suporte 24/7.`
     }));
     setShowImportLeadModal(false);
     notify(`Dados de "${lead.empresa}" importados para a proposta!`);
   };
 
   // Quick text presets for commercial speed
-  const applyTextPreset = (presetType: 'despesas' | 'completo' | 'beneficios') => {
-    if (presetType === 'despesas') {
+  const applyTextPreset = (presetType: 'despesas' | 'completo' | 'beneficios' | 'parceria') => {
+    if (presetType === 'parceria') {
+      setCurrentProposta((prev) => {
+        const resolved = resolvePropostaConfig(prev.config_personalizacao);
+        return {
+          ...prev,
+          cliente_segmento: prev.cliente_segmento || 'Entidade de Classe / Sindicato / Associação',
+          titulo_apresentacao: `Proposta de Parceria Institucional | NC Benefícios Viagens — ${prev.cliente_nome || 'Entidade Parceira'}`,
+          subtitulo_apresentacao:
+            'Canal especializado em viagens com vantagens promocionais, cupons mensais e atendimento humano para associados e familiares — sem custo de adesão para a entidade.',
+          carta_introducao: `Prezada Diretoria da ${prev.cliente_nome || 'Entidade Parceira'},\n\nÉ uma satisfação apresentar a proposta de parceria institucional do programa NC Benefícios Viagens da NC Turismo (no mercado Desde 1989).\n\nNossa iniciativa permite que sindicatos, associações e conselhos profissionais disponibilizem aos seus associados e familiares um canal especializado em viagens particulares, com condições promocionais, cupons mensais e atendimento consultivo humano — sem qualquer investimento financeiro ou carga operacional para a entidade.`,
+          diagnostico_cenario:
+            'A parceria é estruturada de forma leve e sem custos: após o cadastro da entidade e envio dos materiais de comunicação, os associados acessam o portal e contratam suas viagens diretamente com a NC Turismo, que conduz toda a operação, pagamento e atendimento.',
+          config_personalizacao: {
+            ...resolved,
+            visibilidade: {
+              ...resolved.visibilidade,
+              mostrar_secao_implantacao: false,
+              mostrar_tabela_itens_comerciais: false,
+            },
+            textos: {
+              ...resolved.textos,
+              capa_badge: 'Proposta de Parceria Institucional · NC Benefícios Viagens',
+              capa_selo_nc: 'Desde 1989 · NC Benefícios Viagens',
+              capa_titulo_cliente: 'Dados da Entidade Parceira',
+              secao1_tag: 'Apresentação Institucional & Propósito',
+              secao1_titulo: 'Sobre a Parceria NC Benefícios Viagens',
+              secao1_diagnostico_titulo: 'Funcionamento Prático Sem Carga Operacional',
+              secao1_objetivos_titulo: 'Benefícios Estratégicos para a Entidade e Associados',
+              secao2_tag: 'Escopo & Benefícios da Parceria',
+              secao2_titulo: 'O Que a NC Turismo Disponibiliza aos Associados',
+              secao4_tag: 'Condições Institucionais de Adesão',
+              secao4_titulo: 'Modelo de Parceria Sem Custo para a Entidade',
+              secao5_tag: 'Termo de Parceria, LGPD & Aceite Institucional',
+              secao5_titulo: 'Diretrizes Gerais e Formalização da Parceria',
+            },
+            aceite: {
+              ...resolved.aceite,
+              badge_topo: 'Formalização Digital de Parceria Institucional',
+              titulo: 'Deseja Formalizar a Parceria Institucional ou Solicitar Ajustes?',
+              subtitulo:
+                'Registre abaixo a aprovação da diretoria ou solicite adequações para liberarmos os materiais de divulgação aos associados.',
+              opcao_aprovar_titulo: '1. Aprovar Parceria',
+              opcao_aprovar_desc: 'Confirmar adesão institucional e liberar divulgação',
+              checkbox_ciencia_texto:
+                'Declaro ciência dos termos de parceria institucional sem custo operacional para a entidade, autorizando o envio dos materiais e ativação do canal NC Benefícios Viagens.',
+              botao_aprovar_texto: 'Confirmar Adesão à Parceria',
+              feedback_aprovado_texto:
+                'Adesão à parceria institucional confirmada com sucesso! Nossa equipe enviará os materiais de divulgação para os canais da entidade.',
+            },
+          },
+        };
+      });
+      notify('Template completo de Parceria Institucional (Sindicatos / Associações) aplicado!');
+    } else if (presetType === 'despesas') {
       setCurrentProposta((prev) => ({
         ...prev,
         titulo_apresentacao: `Proposta de Gestão de Despesas (Expense) & Integração Corporativa — ${prev.cliente_nome || 'Sua Empresa'}`,
@@ -291,7 +531,7 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
       setCurrentProposta((prev) => ({
         ...prev,
         titulo_apresentacao: `Proposta de Gestão Consultiva 360°: Viagens, Despesas & Ativos OBT — ${prev.cliente_nome || 'Sua Empresa'}`,
-        subtitulo_apresentacao: 'Agenciamento corporativo completo, plataformas OBT líderes, BI em tempo real e atendimento humano 24/7 com 37 anos de excelência.',
+        subtitulo_apresentacao: 'Agenciamento corporativo completo, plataformas OBT líderes, BI em tempo real e atendimento humano 24/7 — NC Turismo Desde 1989.',
         diagnostico_cenario: 'Estruturamos uma solução completa que une nossos programas de autoatendimento corporativo (OBT e Gestão de Despesas) à curadoria sênior da equipe NC Turismo, reduzindo o ticket médio das viagens e garantindo compliance em 100% das emissões.'
       }));
       notify('Template Consultivo 360° (Viagens + Despesas + Ativos) aplicado!');
@@ -381,7 +621,42 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
     }));
   };
 
-  const filteredPropostas = propostas.filter((p) => {
+  // Cronograma de implantação / onboarding helpers
+  const handleAddEtapaImplantacao = () => {
+    const nextIdx = (currentProposta.etapas_implantacao || []).length + 1;
+    const novaEtapa = {
+      fase: `Fase 0${nextIdx}`,
+      titulo: 'Nova Etapa de Ativação',
+      prazo: 'Sob alinhamento',
+      descricao: 'Descreva a atividade e os responsáveis desta etapa.',
+    };
+    setCurrentProposta((prev) => ({
+      ...prev,
+      etapas_implantacao: [...(prev.etapas_implantacao || []), novaEtapa],
+    }));
+  };
+
+  const handleUpdateEtapaImplantacao = (
+    idx: number,
+    field: 'fase' | 'titulo' | 'prazo' | 'descricao',
+    value: string
+  ) => {
+    setCurrentProposta((prev) => ({
+      ...prev,
+      etapas_implantacao: (prev.etapas_implantacao || []).map((et, i) =>
+        i === idx ? { ...et, [field]: value } : et
+      ),
+    }));
+  };
+
+  const handleRemoveEtapaImplantacao = (idx: number) => {
+    setCurrentProposta((prev) => ({
+      ...prev,
+      etapas_implantacao: (prev.etapas_implantacao || []).filter((_, i) => i !== idx),
+    }));
+  };
+
+  const filteredPropostas = regularPropostas.filter((p) => {
     const matchesSearch =
       p.cliente_nome.toLowerCase().includes(searchQuery.toLowerCase()) ||
       p.codigo_proposta.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -562,6 +837,72 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
     );
   };
 
+  const renderSaveTemplateModal = () => {
+    if (!templateModalSource) return null;
+    return (
+      <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+        <form
+          onSubmit={handleConfirmSaveTemplate}
+          className="bg-[#11141c] border border-white/15 rounded-3xl max-w-lg w-full p-6 space-y-5 shadow-2xl"
+        >
+          <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-bold uppercase tracking-wider">
+                <LayoutTemplate size={12} /> Salvar Estrutura como Modelo Reutilizável
+              </div>
+              <h3 className="text-lg font-bold text-white">
+                Criar Template a partir desta Proposta
+              </h3>
+              <p className="text-xs text-nc-warm/70">
+                Todas as seções visíveis/ocultas, módulos, textos e termos do aceite serão salvos no modelo sem vincular dados específicos de cliente.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTemplateModalSource(null)}
+              className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold text-nc-warm/70 hover:text-white cursor-pointer"
+            >
+              Fechar ✕
+            </button>
+          </div>
+
+          <div>
+            <label className="block text-xs uppercase tracking-wider font-semibold text-nc-warm/80 mb-1.5">
+              Nome do Modelo Reutilizável *
+            </label>
+            <input
+              type="text"
+              required
+              autoFocus
+              value={templateNameInput}
+              onChange={(e) => setTemplateNameInput(e.target.value)}
+              placeholder="Ex: Modelo de Parceria Institucional – NC Benefícios Viagens"
+              className="w-full h-11 bg-[#0a0c10] border border-white/15 rounded-xl px-4 text-sm text-white focus:outline-none focus:border-nc-orange"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-white/10">
+            <button
+              type="button"
+              onClick={() => setTemplateModalSource(null)}
+              className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold text-white cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={savingTemplate}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#C8102E] to-[#DB8902] text-white text-xs font-bold uppercase tracking-wider shadow-md hover:brightness-105 cursor-pointer disabled:opacity-50"
+            >
+              <BookmarkPlus size={15} />
+              <span>{savingTemplate ? 'Salvando Modelo...' : 'Salvar Modelo Reutilizável'}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    );
+  };
+
   // ============================================================================
   // RENDER MODE 1: PREVIEW PADRONIZADO DA APRESENTAÇÃO EXECUTIVA
   // ============================================================================
@@ -569,6 +910,7 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
     return (
       <>
         {renderSendProposalModal()}
+        {renderSaveTemplateModal()}
         <div className="rounded-3xl overflow-hidden border border-white/15 shadow-2xl">
           <PropostaApresentacaoView
             proposta={currentProposta}
@@ -593,6 +935,7 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
     return (
       <div className="space-y-6">
         {renderSendProposalModal()}
+        {renderSaveTemplateModal()}
         {/* Top Editor Header */}
         <div className="bg-[#0c0e12] border border-white/10 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -629,6 +972,17 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
                 <span>Puxar Dados de Lead</span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => handleOpenSaveTemplateModal(currentProposta)}
+              disabled={saving}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-300 text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+              title="Salvar toda esta estrutura (seções, textos e módulos) como um modelo reutilizável"
+            >
+              <BookmarkPlus size={14} />
+              <span>Salvar como Modelo</span>
+            </button>
 
             <button
               type="button"
@@ -951,6 +1305,136 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
                     />
                   </div>
                 </div>
+
+                {/* Validade & Personalização da Capa */}
+                <div className="pt-4 border-t border-white/10 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h4 className="text-xs uppercase tracking-wider font-bold text-nc-orange">
+                      Validade &amp; Personalização da Capa
+                    </h4>
+                    <label className="inline-flex items-center gap-2 text-xs text-nc-warm cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={currentConfig.visibilidade.mostrar_validade}
+                        onChange={(e) =>
+                          updateConfigVisibilidade('mostrar_validade', e.target.checked)
+                        }
+                        className="rounded accent-[#DB8902]"
+                      />
+                      <span>Exibir prazo de validade na capa</span>
+                    </label>
+                  </div>
+
+                  {currentConfig.visibilidade.mostrar_validade && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-[11px] text-nc-warm/70 mb-1">
+                          Validade em Dias (opcional se usar texto livre)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={currentProposta.validade_dias ?? ''}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setCurrentProposta((p) => ({
+                              ...p,
+                              validade_dias: raw === '' ? null : Math.max(0, Number(raw)),
+                            }));
+                          }}
+                          placeholder="Ex: 15 (ou deixe vazio)"
+                          className="w-full h-10 bg-[#13161c] border border-white/15 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-nc-orange"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-nc-warm/70 mb-1">
+                          Texto Customizado de Validade (Opcional — sobrescreve os dias)
+                        </label>
+                        <input
+                          type="text"
+                          value={currentProposta.validade_texto || ''}
+                          onChange={(e) =>
+                            setCurrentProposta((p) => ({ ...p, validade_texto: e.target.value }))
+                          }
+                          placeholder="Ex: Válida até 31/12/2026 ou Adesão contínua"
+                          className="w-full h-10 bg-[#13161c] border border-white/15 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-nc-orange"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[11px] text-nc-warm/70 mb-1">
+                        Selo Superior da Capa
+                      </label>
+                      <input
+                        type="text"
+                        value={currentConfig.textos.capa_badge}
+                        onChange={(e) => updateConfigTexto('capa_badge', e.target.value)}
+                        className="w-full h-10 bg-[#13161c] border border-white/15 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-nc-orange"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-nc-warm/70 mb-1">
+                        Assinatura da Marca NC na Capa
+                      </label>
+                      <input
+                        type="text"
+                        value={currentConfig.textos.capa_selo_nc}
+                        onChange={(e) => updateConfigTexto('capa_selo_nc', e.target.value)}
+                        className="w-full h-10 bg-[#13161c] border border-white/15 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-nc-orange"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-nc-warm/70 mb-1">
+                        Título do Quadro da Organização Cliente
+                      </label>
+                      <input
+                        type="text"
+                        value={currentConfig.textos.capa_titulo_cliente}
+                        onChange={(e) => updateConfigTexto('capa_titulo_cliente', e.target.value)}
+                        className="w-full h-10 bg-[#13161c] border border-white/15 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-nc-orange"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-nc-warm/70 mb-1">
+                        Título do Quadro do Executivo NC
+                      </label>
+                      <input
+                        type="text"
+                        value={currentConfig.textos.capa_titulo_consultor}
+                        onChange={(e) => updateConfigTexto('capa_titulo_consultor', e.target.value)}
+                        className="w-full h-10 bg-[#13161c] border border-white/15 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-nc-orange"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-4 pt-1 text-xs text-nc-warm/80">
+                    <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={currentConfig.visibilidade.mostrar_dados_cliente_capa}
+                        onChange={(e) =>
+                          updateConfigVisibilidade('mostrar_dados_cliente_capa', e.target.checked)
+                        }
+                        className="rounded accent-[#DB8902]"
+                      />
+                      <span>Exibir quadro de dados do cliente na capa</span>
+                    </label>
+                    <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={currentConfig.visibilidade.mostrar_dados_consultor_capa}
+                        onChange={(e) =>
+                          updateConfigVisibilidade('mostrar_dados_consultor_capa', e.target.checked)
+                        }
+                        className="rounded accent-[#DB8902]"
+                      />
+                      <span>Exibir quadro de atendimento NC na capa</span>
+                    </label>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -981,7 +1465,7 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
                       />
                       <div>
                         <span className="block text-xs font-extrabold text-[#0F172A] leading-none">NC TURISMO</span>
-                        <span className="block text-[9px] font-bold text-[#C8102E] uppercase mt-0.5">37 Anos</span>
+                        <span className="block text-[9px] font-bold text-[#C8102E] uppercase mt-0.5">Desde 1989</span>
                       </div>
                     </div>
 
@@ -1077,22 +1561,79 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
               <div>
                 <h3 className="text-base md:text-lg font-bold text-white flex items-center gap-2">
                   <Layers size={18} className="text-nc-orange" />
-                  Portfólio Consultivo: Gestão de Despesas, Ativos OBT & Programas NC Turismo
+                  Portfólio Consultivo: Gestão de Despesas, Ativos OBT &amp; Programas NC Turismo
                 </h3>
                 <p className="text-xs text-nc-warm/60 mt-0.5">
-                  Marque os produtos que farão parte desta proposta e personalize os textos, ativos ou entregáveis se desejar.
+                  Marque os produtos que farão parte desta proposta e personalize títulos, subtítulos, textos, ativos ou entregáveis.
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={handleAddCustomModulo}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-nc-orange text-nc-space font-bold text-xs uppercase tracking-wider hover:brightness-105 transition-all cursor-pointer"
-              >
-                <Plus size={15} />
-                <span>Adicionar Produto / Ativo Customizado</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-white cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={currentConfig.visibilidade.mostrar_secao_modulos}
+                    onChange={(e) =>
+                      updateConfigVisibilidade('mostrar_secao_modulos', e.target.checked)
+                    }
+                    className="rounded accent-[#DB8902]"
+                  />
+                  <span>Exibir esta seção na proposta</span>
+                </label>
+
+                <button
+                  type="button"
+                  onClick={handleAddCustomModulo}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-nc-orange text-nc-space font-bold text-xs uppercase tracking-wider hover:brightness-105 transition-all cursor-pointer"
+                >
+                  <Plus size={15} />
+                  <span>Adicionar Produto / Ativo Customizado</span>
+                </button>
+              </div>
             </div>
+
+            {!currentConfig.visibilidade.mostrar_secao_modulos ? (
+              <div className="p-5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center gap-2.5">
+                <EyeOff size={16} className="shrink-0" />
+                <span>Esta seção está marcada como <strong>oculta</strong> na apresentação final para o cliente. Marque a caixa acima se desejar exibi-la novamente.</span>
+              </div>
+            ) : (
+              <div className="p-4 rounded-2xl bg-[#13161c] border border-white/10 grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-[11px] uppercase tracking-wider text-nc-warm/60 mb-1">
+                    Tag da Seção (Cabeçalho)
+                  </label>
+                  <input
+                    type="text"
+                    value={currentConfig.textos.secao2_tag}
+                    onChange={(e) => updateConfigTexto('secao2_tag', e.target.value)}
+                    className="w-full h-10 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-nc-orange"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] uppercase tracking-wider text-nc-warm/60 mb-1">
+                    Título Principal da Seção
+                  </label>
+                  <input
+                    type="text"
+                    value={currentConfig.textos.secao2_titulo}
+                    onChange={(e) => updateConfigTexto('secao2_titulo', e.target.value)}
+                    className="w-full h-10 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs font-bold text-white focus:outline-none focus:border-nc-orange"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-[11px] uppercase tracking-wider text-nc-warm/60 mb-1">
+                    Subtítulo / Texto Introdutório da Seção
+                  </label>
+                  <input
+                    type="text"
+                    value={currentConfig.textos.secao2_subtitulo}
+                    onChange={(e) => updateConfigTexto('secao2_subtitulo', e.target.value)}
+                    className="w-full h-10 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-nc-orange"
+                  />
+                </div>
+              </div>
+            )}
 
             <div className="space-y-5">
               {currentProposta.modulos.map((mod, idx) => (
@@ -1203,7 +1744,7 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
 
                       <div className="md:col-span-2">
                         <label className="block text-[11px] uppercase tracking-wider text-nc-warm/60 mb-1">
-                          Entregáveis Inclusos (1 item por linha)
+                          Entregáveis Inclusos (1 item por linha — pressione Enter para adicionar novas linhas)
                         </label>
                         <textarea
                           rows={4}
@@ -1212,7 +1753,7 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
                             updateModuloField(
                               mod.id,
                               'entregaveis',
-                              e.target.value.split('\n').filter((line) => line.trim() !== '')
+                              e.target.value.split('\n')
                             )
                           }
                           className="w-full bg-[#0c0e12] border border-white/15 rounded-xl p-3 text-xs text-nc-warm/90 font-mono leading-relaxed focus:outline-none focus:border-nc-orange"
@@ -1224,21 +1765,32 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
               ))}
             </div>
 
-            <div className="pt-4 border-t border-white/10 flex justify-between items-center">
+            <div className="pt-4 border-t border-white/10 flex flex-wrap justify-between items-center gap-3">
               <button
                 type="button"
                 onClick={() => setEditorStep('cliente')}
                 className="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold text-white cursor-pointer"
               >
-                &larr; Voltar para Cliente & Logo
+                &larr; Voltar para Cliente &amp; Logo
               </button>
-              <button
-                type="button"
-                onClick={() => setEditorStep('textos')}
-                className="px-6 py-3 rounded-xl bg-nc-orange text-nc-space font-bold text-xs uppercase tracking-wider hover:brightness-105 transition-all cursor-pointer"
-              >
-                Avançar para Etapa 3: Elaboração de Textos &rarr;
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleSaveCurrent(false, false)}
+                  disabled={saving}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  <Check size={14} />
+                  <span>{saving ? 'Salvando...' : 'Salvar Alterações'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditorStep('textos')}
+                  className="px-6 py-3 rounded-xl bg-nc-orange text-nc-space font-bold text-xs uppercase tracking-wider hover:brightness-105 transition-all cursor-pointer"
+                >
+                  Avançar para Etapa 3: Elaboração de Textos &rarr;
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -1252,10 +1804,10 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
               <div>
                 <h3 className="text-base md:text-lg font-bold text-white flex items-center gap-2">
                   <Edit3 size={18} className="text-nc-orange" />
-                  Elaboração de Textos, Carta Executiva & Diagnóstico do Cliente
+                  Elaboração de Textos, Carta Executiva &amp; Diagnóstico do Cliente
                 </h3>
                 <p className="text-xs text-nc-warm/60 mt-0.5">
-                  Digite livremente os textos da apresentação ou aplique um dos modelos consultivos rápidos ao lado.
+                  Personalize os textos da capa e da Seção Executiva, oculte se necessário, ou aplique um modelo rápido ao lado.
                 </p>
               </div>
 
@@ -1263,10 +1815,17 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
                 <span className="text-[11px] text-nc-warm/50 mr-1">Modelos Rápidos:</span>
                 <button
                   type="button"
+                  onClick={() => applyTextPreset('parceria')}
+                  className="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-xs font-bold text-amber-200 cursor-pointer"
+                >
+                  Parceria Institucional (Sindicatos / Associações)
+                </button>
+                <button
+                  type="button"
                   onClick={() => applyTextPreset('despesas')}
                   className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-amber-300 cursor-pointer"
                 >
-                  Foco Gestão de Despesas & ERP
+                  Foco Gestão de Despesas &amp; ERP
                 </button>
                 <button
                   type="button"
@@ -1280,9 +1839,86 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
                   onClick={() => applyTextPreset('beneficios')}
                   className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-emerald-300 cursor-pointer"
                 >
-                  Corporativo + Cupons & Benefícios
+                  Corporativo + Cupons &amp; Benefícios
                 </button>
               </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#13161c] border border-white/10 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="text-xs font-bold uppercase tracking-wider text-nc-orange">
+                  Configuração da Seção Executiva (Carta, Diagnóstico &amp; Metas)
+                </span>
+                <label className="inline-flex items-center gap-2 text-xs text-white cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={currentConfig.visibilidade.mostrar_secao_executiva}
+                    onChange={(e) =>
+                      updateConfigVisibilidade('mostrar_secao_executiva', e.target.checked)
+                    }
+                    className="rounded accent-[#DB8902]"
+                  />
+                  <span>Exibir esta seção na proposta</span>
+                </label>
+              </div>
+
+              {currentConfig.visibilidade.mostrar_secao_executiva ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  <div>
+                    <label className="block text-[11px] uppercase tracking-wider text-nc-warm/60 mb-1">
+                      Tag da Seção
+                    </label>
+                    <input
+                      type="text"
+                      value={currentConfig.textos.secao1_tag}
+                      onChange={(e) => updateConfigTexto('secao1_tag', e.target.value)}
+                      className="w-full h-10 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-nc-orange"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] uppercase tracking-wider text-nc-warm/60 mb-1">
+                      Título da Seção
+                    </label>
+                    <input
+                      type="text"
+                      value={currentConfig.textos.secao1_titulo}
+                      onChange={(e) => updateConfigTexto('secao1_titulo', e.target.value)}
+                      className="w-full h-10 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs font-bold text-white focus:outline-none focus:border-nc-orange"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] uppercase tracking-wider text-nc-warm/60 mb-1">
+                      Rótulo do Bloco de Diagnóstico
+                    </label>
+                    <input
+                      type="text"
+                      value={currentConfig.textos.secao1_diagnostico_titulo}
+                      onChange={(e) =>
+                        updateConfigTexto('secao1_diagnostico_titulo', e.target.value)
+                      }
+                      className="w-full h-10 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-nc-orange"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] uppercase tracking-wider text-nc-warm/60 mb-1">
+                      Título da Lista de Objetivos / Pilares
+                    </label>
+                    <input
+                      type="text"
+                      value={currentConfig.textos.secao1_objetivos_titulo}
+                      onChange={(e) =>
+                        updateConfigTexto('secao1_objetivos_titulo', e.target.value)
+                      }
+                      className="w-full h-10 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-nc-orange"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center gap-2">
+                  <EyeOff size={15} className="shrink-0" />
+                  <span>A Seção Executiva está marcada como <strong>oculta</strong> na apresentação final.</span>
+                </div>
+              )}
             </div>
 
             <div className="space-y-5">
@@ -1338,7 +1974,7 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
 
               <div>
                 <label className="block text-xs uppercase tracking-wider font-semibold text-nc-warm/80 mb-1.5">
-                  Objetivos Estratégicos & Metas de Valor (1 objetivo por linha)
+                  Objetivos Estratégicos &amp; Metas de Valor (1 objetivo por linha — pressione Enter para nova linha)
                 </label>
                 <textarea
                   rows={4}
@@ -1346,7 +1982,7 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
                   onChange={(e) =>
                     setCurrentProposta((p) => ({
                       ...p,
-                      objetivos_estrategicos: e.target.value.split('\n').filter((line) => line.trim() !== '')
+                      objetivos_estrategicos: e.target.value.split('\n')
                     }))
                   }
                   className="w-full bg-[#13161c] border border-white/15 rounded-xl p-4 text-xs md:text-sm text-nc-warm font-mono leading-relaxed focus:outline-none focus:border-nc-orange"
@@ -1354,165 +1990,671 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
               </div>
             </div>
 
-            <div className="pt-4 border-t border-white/10 flex justify-between items-center">
+            <div className="pt-4 border-t border-white/10 flex flex-wrap justify-between items-center gap-3">
               <button
                 type="button"
                 onClick={() => setEditorStep('produtos')}
                 className="px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-bold text-white cursor-pointer"
               >
-                &larr; Voltar para Produtos & Ativos
+                &larr; Voltar para Produtos &amp; Ativos
               </button>
-              <button
-                type="button"
-                onClick={() => setEditorStep('comercial')}
-                className="px-6 py-3 rounded-xl bg-nc-orange text-nc-space font-bold text-xs uppercase tracking-wider hover:brightness-105 transition-all cursor-pointer"
-              >
-                Avançar para Etapa 4: Condições Comerciais & Termos &rarr;
-              </button>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleSaveCurrent(false, false)}
+                  disabled={saving}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  <Check size={14} />
+                  <span>{saving ? 'Salvando...' : 'Salvar Alterações'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditorStep('comercial')}
+                  className="px-6 py-3 rounded-xl bg-nc-orange text-nc-space font-bold text-xs uppercase tracking-wider hover:brightness-105 transition-all cursor-pointer"
+                >
+                  Avançar para Etapa 4: Condições Comerciais &amp; Termos &rarr;
+                </button>
+              </div>
             </div>
           </div>
         )}
 
         {/* =====================================================================
-            STEP 4: CONDIÇÕES COMERCIAIS, INVESTIMENTO & TERMOS
+            STEP 4: CRONOGRAMA, CONDIÇÕES COMERCIAIS, TERMOS & ACEITE ELETRÔNICO
            ===================================================================== */}
         {editorStep === 'comercial' && (
           <div className="bg-[#0c0e12] border border-white/10 rounded-2xl p-6 space-y-8">
             <div className="border-b border-white/10 pb-4">
               <h3 className="text-base md:text-lg font-bold text-white flex items-center gap-2">
                 <DollarSign size={18} className="text-nc-orange" />
-                Condições Comerciais, Precificação, Implantação & Termos
+                Cronograma de Implantação, Condições Comerciais, Termos &amp; Aceite Eletrônico
               </h3>
               <p className="text-xs text-nc-warm/60 mt-0.5">
-                Ajuste a tabela de investimento/fees, destaque os benefícios de adesão e customize as cláusulas contratuais.
+                Edite ou oculte seções que não se aplicam a esta proposta (ex.: cronograma ou tabela comercial em parcerias institucionais) e personalize o aceite digital.
               </p>
             </div>
 
-            {/* Resumo Comercial & Destaque de Benefício */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs uppercase tracking-wider font-semibold text-nc-warm/80 mb-1.5">
-                  Introdução ao Modelo de Remuneração
+            {/* BLOCO A: CRONOGRAMA DE IMPLANTAÇÃO & ONBOARDING (EDITÁVEL OU OCULTÁVEL) */}
+            <div className="p-5 rounded-2xl bg-[#13161c] border border-white/10 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+                <div>
+                  <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                    <Clock size={16} className="text-nc-orange" />
+                    Seção 03 · Cronograma de Implantação &amp; Onboarding
+                  </h4>
+                  <p className="text-xs text-nc-warm/60 mt-0.5">
+                    Você pode editar títulos e etapas ou ocultar toda esta seção quando não for necessária (ex.: parcerias sem onboarding técnico).
+                  </p>
+                </div>
+
+                <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-white cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={currentConfig.visibilidade.mostrar_secao_implantacao}
+                    onChange={(e) =>
+                      updateConfigVisibilidade('mostrar_secao_implantacao', e.target.checked)
+                    }
+                    className="rounded accent-[#DB8902]"
+                  />
+                  <span>Exibir Cronograma de Implantação na proposta</span>
                 </label>
-                <textarea
-                  rows={3}
-                  value={currentProposta.modelo_remuneracao_resumo}
-                  onChange={(e) => setCurrentProposta((p) => ({ ...p, modelo_remuneracao_resumo: e.target.value }))}
-                  className="w-full bg-[#13161c] border border-white/15 rounded-xl p-3.5 text-xs text-white leading-relaxed focus:outline-none focus:border-nc-orange"
-                />
               </div>
 
-              <div>
-                <label className="block text-xs uppercase tracking-wider font-semibold text-amber-400 mb-1.5">
-                  Destaque Especial de Benefício Comercial (Banner de Conversão)
-                </label>
-                <textarea
-                  rows={3}
-                  value={currentProposta.beneficio_especial_destaque || ''}
-                  onChange={(e) => setCurrentProposta((p) => ({ ...p, beneficio_especial_destaque: e.target.value }))}
-                  placeholder="Ex: Elegibilidade a até 12 meses de benefícios para sua empresa + Cupons Mensais NC Turismo."
-                  className="w-full bg-[#13161c] border border-amber-500/30 rounded-xl p-3.5 text-xs text-amber-200 font-semibold leading-relaxed focus:outline-none focus:border-nc-orange"
-                />
-              </div>
-            </div>
-
-            {/* Tabela de Itens Comerciais */}
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-xs uppercase tracking-wider font-bold text-white">
-                  Quadro de Investimento, Ativos & Condições Comerciais
-                </h4>
-                <button
-                  type="button"
-                  onClick={handleAddItemComercial}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-nc-orange/20 hover:bg-nc-orange/30 border border-nc-orange/40 text-nc-orange text-xs font-bold cursor-pointer"
-                >
-                  <Plus size={14} /> Adicionar Linha Comercial
-                </button>
-              </div>
-
-              <div className="space-y-3">
-                {currentProposta.itens_comerciais.map((it) => (
-                  <div
-                    key={it.id}
-                    className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 rounded-xl bg-[#13161c] border border-white/10 items-center"
-                  >
-                    <div className="md:col-span-4">
-                      <label className="block text-[10px] uppercase text-nc-warm/50 mb-1">Item / Serviço / Ativo</label>
+              {!currentConfig.visibilidade.mostrar_secao_implantacao ? (
+                <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center gap-2">
+                  <EyeOff size={15} className="shrink-0" />
+                  <span>O <strong>Cronograma de Implantação &amp; Onboarding</strong> está oculto nesta proposta.</span>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-[11px] uppercase tracking-wider text-nc-warm/60 mb-1">
+                        Tag da Seção de Implantação
+                      </label>
                       <input
                         type="text"
-                        value={it.item}
-                        onChange={(e) => handleUpdateItemComercial(it.id, 'item', e.target.value)}
-                        className="w-full h-9 bg-[#0c0e12] border border-white/10 rounded-lg px-3 text-xs text-white font-semibold"
+                        value={currentConfig.textos.secao3_tag}
+                        onChange={(e) => updateConfigTexto('secao3_tag', e.target.value)}
+                        className="w-full h-10 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-nc-orange"
                       />
                     </div>
-                    <div className="md:col-span-3">
-                      <label className="block text-[10px] uppercase text-nc-warm/50 mb-1">Modalidade</label>
+                    <div>
+                      <label className="block text-[11px] uppercase tracking-wider text-nc-warm/60 mb-1">
+                        Título da Seção de Implantação
+                      </label>
                       <input
                         type="text"
-                        value={it.modelo}
-                        onChange={(e) => handleUpdateItemComercial(it.id, 'modelo', e.target.value)}
-                        className="w-full h-9 bg-[#0c0e12] border border-white/10 rounded-lg px-3 text-xs text-nc-warm"
+                        value={currentConfig.textos.secao3_titulo}
+                        onChange={(e) => updateConfigTexto('secao3_titulo', e.target.value)}
+                        className="w-full h-10 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs font-bold text-white focus:outline-none focus:border-nc-orange"
                       />
                     </div>
                     <div className="md:col-span-2">
-                      <label className="block text-[10px] uppercase text-nc-warm/50 mb-1">Valor / Condição</label>
-                      <input
-                        type="text"
-                        value={it.valor}
-                        onChange={(e) => handleUpdateItemComercial(it.id, 'valor', e.target.value)}
-                        className="w-full h-9 bg-[#0c0e12] border border-white/10 rounded-lg px-3 text-xs text-emerald-400 font-bold"
+                      <label className="block text-[11px] uppercase tracking-wider text-nc-warm/60 mb-1">
+                        Texto Introdutório da Metodologia / Cronograma
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={currentProposta.metodologia_texto}
+                        onChange={(e) =>
+                          setCurrentProposta((p) => ({ ...p, metodologia_texto: e.target.value }))
+                        }
+                        className="w-full bg-[#0c0e12] border border-white/15 rounded-xl p-3 text-xs text-white leading-relaxed focus:outline-none focus:border-nc-orange"
                       />
-                    </div>
-                    <div className="md:col-span-2">
-                      <label className="block text-[10px] uppercase text-nc-warm/50 mb-1">Observação</label>
-                      <input
-                        type="text"
-                        value={it.observacao || ''}
-                        onChange={(e) => handleUpdateItemComercial(it.id, 'observacao', e.target.value)}
-                        className="w-full h-9 bg-[#0c0e12] border border-white/10 rounded-lg px-3 text-xs text-nc-warm/80"
-                      />
-                    </div>
-                    <div className="md:col-span-1 flex justify-end pt-4">
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveItemComercial(it.id)}
-                        className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 cursor-pointer"
-                        title="Remover item"
-                      >
-                        <Trash2 size={14} />
-                      </button>
                     </div>
                   </div>
-                ))}
-              </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-xs font-bold uppercase tracking-wider text-nc-warm/80">
+                      Etapas do Cronograma ({(currentProposta.etapas_implantacao || []).length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleAddEtapaImplantacao}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-nc-orange/20 hover:bg-nc-orange/30 border border-nc-orange/40 text-nc-orange text-xs font-bold cursor-pointer"
+                    >
+                      <Plus size={14} /> Adicionar Etapa
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {(currentProposta.etapas_implantacao || []).map((et, idx) => (
+                      <div
+                        key={idx}
+                        className="p-3.5 rounded-xl bg-[#0c0e12] border border-white/10 space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="grid grid-cols-2 gap-2 flex-1">
+                            <input
+                              type="text"
+                              value={et.fase}
+                              onChange={(e) =>
+                                handleUpdateEtapaImplantacao(idx, 'fase', e.target.value)
+                              }
+                              placeholder="Fase 01"
+                              className="h-8 bg-[#13161c] border border-white/15 rounded-lg px-2.5 text-xs font-mono font-bold text-nc-orange"
+                            />
+                            <input
+                              type="text"
+                              value={et.prazo}
+                              onChange={(e) =>
+                                handleUpdateEtapaImplantacao(idx, 'prazo', e.target.value)
+                              }
+                              placeholder="Dias 1 a 3"
+                              className="h-8 bg-[#13161c] border border-white/15 rounded-lg px-2.5 text-xs font-mono text-amber-300"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveEtapaImplantacao(idx)}
+                            className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 cursor-pointer shrink-0"
+                            title="Remover etapa"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          value={et.titulo}
+                          onChange={(e) =>
+                            handleUpdateEtapaImplantacao(idx, 'titulo', e.target.value)
+                          }
+                          placeholder="Título da etapa"
+                          className="w-full h-9 bg-[#13161c] border border-white/15 rounded-lg px-2.5 text-xs font-bold text-white"
+                        />
+                        <textarea
+                          rows={2}
+                          value={et.descricao}
+                          onChange={(e) =>
+                            handleUpdateEtapaImplantacao(idx, 'descricao', e.target.value)
+                          }
+                          placeholder="Descrição da etapa"
+                          className="w-full bg-[#13161c] border border-white/15 rounded-lg p-2.5 text-xs text-nc-warm/90 leading-relaxed"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Termos e Condições Gerais */}
-            <div className="space-y-4 pt-4 border-t border-white/10">
-              <div>
-                <label className="block text-xs uppercase tracking-wider font-semibold text-nc-warm/80 mb-1.5">
-                  Termos Comerciais, SLA Operacional, Faturamento & LGPD (Editável)
-                </label>
-                <textarea
-                  rows={7}
-                  value={currentProposta.termos_condicoes}
-                  onChange={(e) => setCurrentProposta((p) => ({ ...p, termos_condicoes: e.target.value }))}
-                  className="w-full bg-[#13161c] border border-white/15 rounded-xl p-4 text-xs text-white leading-relaxed focus:outline-none focus:border-nc-orange"
-                />
+            {/* BLOCO B: CONDIÇÕES COMERCIAIS / MODELO DE PARCERIA (EDITÁVEL OU OCULTÁVEL) */}
+            <div className="p-5 rounded-2xl bg-[#13161c] border border-white/10 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+                <div>
+                  <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                    <DollarSign size={16} className="text-nc-orange" />
+                    Seção 04 · Condições Comerciais &amp; Investimento
+                  </h4>
+                  <p className="text-xs text-nc-warm/60 mt-0.5">
+                    Personalize títulos, banner de benefícios ou oculte a seção/tabela de valores se for parceria institucional gratuita.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-white cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={currentConfig.visibilidade.mostrar_secao_comercial}
+                      onChange={(e) =>
+                        updateConfigVisibilidade('mostrar_secao_comercial', e.target.checked)
+                      }
+                      className="rounded accent-[#DB8902]"
+                    />
+                    <span>Exibir Seção Comercial</span>
+                  </label>
+                  <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-xs font-semibold text-white cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={currentConfig.visibilidade.mostrar_tabela_itens_comerciais}
+                      onChange={(e) =>
+                        updateConfigVisibilidade('mostrar_tabela_itens_comerciais', e.target.checked)
+                      }
+                      className="rounded accent-[#DB8902]"
+                    />
+                    <span>Exibir tabela de itens</span>
+                  </label>
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs uppercase tracking-wider font-semibold text-nc-warm/80 mb-1.5">
-                  Observações Finais / Notas Personalizadas
-                </label>
-                <textarea
-                  rows={2}
-                  value={currentProposta.observacoes_finais || ''}
-                  onChange={(e) => setCurrentProposta((p) => ({ ...p, observacoes_finais: e.target.value }))}
-                  className="w-full bg-[#13161c] border border-white/15 rounded-xl p-3.5 text-xs text-white leading-relaxed focus:outline-none focus:border-nc-orange"
-                />
+              {!currentConfig.visibilidade.mostrar_secao_comercial ? (
+                <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center gap-2">
+                  <EyeOff size={15} className="shrink-0" />
+                  <span>A <strong>Seção Comercial</strong> está oculta nesta apresentação.</span>
+                </div>
+              ) : (
+                <div className="space-y-5">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                    <div>
+                      <label className="block text-[11px] uppercase tracking-wider text-nc-warm/60 mb-1">
+                        Tag da Seção Comercial
+                      </label>
+                      <input
+                        type="text"
+                        value={currentConfig.textos.secao4_tag}
+                        onChange={(e) => updateConfigTexto('secao4_tag', e.target.value)}
+                        className="w-full h-10 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-nc-orange"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase tracking-wider text-nc-warm/60 mb-1">
+                        Título da Seção Comercial
+                      </label>
+                      <input
+                        type="text"
+                        value={currentConfig.textos.secao4_titulo}
+                        onChange={(e) => updateConfigTexto('secao4_titulo', e.target.value)}
+                        className="w-full h-10 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs font-bold text-white focus:outline-none focus:border-nc-orange"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase tracking-wider text-nc-warm/60 mb-1">
+                        Título do Banner de Vantagem
+                      </label>
+                      <input
+                        type="text"
+                        value={currentConfig.textos.secao4_beneficio_titulo}
+                        onChange={(e) => updateConfigTexto('secao4_beneficio_titulo', e.target.value)}
+                        className="w-full h-10 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-nc-orange"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Resumo Comercial & Destaque de Benefício */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs uppercase tracking-wider font-semibold text-nc-warm/80 mb-1.5">
+                        Introdução ao Modelo de Remuneração / Parceria
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={currentProposta.modelo_remuneracao_resumo}
+                        onChange={(e) =>
+                          setCurrentProposta((p) => ({
+                            ...p,
+                            modelo_remuneracao_resumo: e.target.value,
+                          }))
+                        }
+                        className="w-full bg-[#0c0e12] border border-white/15 rounded-xl p-3.5 text-xs text-white leading-relaxed focus:outline-none focus:border-nc-orange"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs uppercase tracking-wider font-semibold text-amber-400 mb-1.5">
+                        Destaque Especial de Benefício Comercial (Banner de Conversão)
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={currentProposta.beneficio_especial_destaque || ''}
+                        onChange={(e) =>
+                          setCurrentProposta((p) => ({
+                            ...p,
+                            beneficio_especial_destaque: e.target.value,
+                          }))
+                        }
+                        placeholder="Ex: Elegibilidade a até 12 meses de benefícios para sua empresa + Cupons Mensais NC Turismo."
+                        className="w-full bg-[#0c0e12] border border-amber-500/30 rounded-xl p-3.5 text-xs text-amber-200 font-semibold leading-relaxed focus:outline-none focus:border-nc-orange"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Tabela de Itens Comerciais */}
+                  {currentConfig.visibilidade.mostrar_tabela_itens_comerciais && (
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h4 className="text-xs uppercase tracking-wider font-bold text-white">
+                          Quadro de Investimento, Ativos &amp; Condições Comerciais
+                        </h4>
+                        <button
+                          type="button"
+                          onClick={handleAddItemComercial}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-nc-orange/20 hover:bg-nc-orange/30 border border-nc-orange/40 text-nc-orange text-xs font-bold cursor-pointer"
+                        >
+                          <Plus size={14} /> Adicionar Linha Comercial
+                        </button>
+                      </div>
+
+                      <div className="space-y-3">
+                        {currentProposta.itens_comerciais.map((it) => (
+                          <div
+                            key={it.id}
+                            className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 rounded-xl bg-[#0c0e12] border border-white/10 items-center"
+                          >
+                            <div className="md:col-span-4">
+                              <label className="block text-[10px] uppercase text-nc-warm/50 mb-1">
+                                Item / Serviço / Ativo
+                              </label>
+                              <input
+                                type="text"
+                                value={it.item}
+                                onChange={(e) =>
+                                  handleUpdateItemComercial(it.id, 'item', e.target.value)
+                                }
+                                className="w-full h-9 bg-[#13161c] border border-white/10 rounded-lg px-3 text-xs text-white font-semibold"
+                              />
+                            </div>
+                            <div className="md:col-span-3">
+                              <label className="block text-[10px] uppercase text-nc-warm/50 mb-1">
+                                Modalidade
+                              </label>
+                              <input
+                                type="text"
+                                value={it.modelo}
+                                onChange={(e) =>
+                                  handleUpdateItemComercial(it.id, 'modelo', e.target.value)
+                                }
+                                className="w-full h-9 bg-[#13161c] border border-white/10 rounded-lg px-3 text-xs text-nc-warm"
+                              />
+                            </div>
+                            <div className="md:col-span-2">
+                              <label className="block text-[10px] uppercase text-nc-warm/50 mb-1">
+                                Valor / Condição
+                              </label>
+                              <input
+                                type="text"
+                                value={it.valor}
+                                onChange={(e) =>
+                                  handleUpdateItemComercial(it.id, 'valor', e.target.value)
+                                }
+                                className="w-full h-9 bg-[#13161c] border border-white/10 rounded-lg px-3 text-xs text-emerald-400 font-bold"
+                              />
+                            </div>
+                            <div className="md:col-span-2">
+                              <label className="block text-[10px] uppercase text-nc-warm/50 mb-1">
+                                Observação
+                              </label>
+                              <input
+                                type="text"
+                                value={it.observacao || ''}
+                                onChange={(e) =>
+                                  handleUpdateItemComercial(it.id, 'observacao', e.target.value)
+                                }
+                                className="w-full h-9 bg-[#13161c] border border-white/10 rounded-lg px-3 text-xs text-nc-warm/80"
+                              />
+                            </div>
+                            <div className="md:col-span-1 flex justify-end pt-4">
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveItemComercial(it.id)}
+                                className="p-2 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 cursor-pointer"
+                                title="Remover item"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* BLOCO C: TERMOS GERAIS, ASSINATURAS & PERSONALIZAÇÃO DO ACEITE ELETRÔNICO */}
+            <div className="p-5 rounded-2xl bg-[#13161c] border border-white/10 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+                <div>
+                  <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                    <FileCheck2 size={16} className="text-nc-orange" />
+                    Seção 05 · Termos, Assinaturas &amp; Aceite Eletrônico
+                  </h4>
+                  <p className="text-xs text-nc-warm/60 mt-0.5">
+                    Controle a visibilidade e personalize integralmente os textos dos termos e do aceite digital do cliente.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-white">
+                  <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={currentConfig.visibilidade.mostrar_secao_termos}
+                      onChange={(e) =>
+                        updateConfigVisibilidade('mostrar_secao_termos', e.target.checked)
+                      }
+                      className="rounded accent-[#DB8902]"
+                    />
+                    <span>Exibir Termos</span>
+                  </label>
+                  <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={currentConfig.visibilidade.mostrar_bloco_assinaturas}
+                      onChange={(e) =>
+                        updateConfigVisibilidade('mostrar_bloco_assinaturas', e.target.checked)
+                      }
+                      className="rounded accent-[#DB8902]"
+                    />
+                    <span>Exibir Assinaturas</span>
+                  </label>
+                  <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={currentConfig.visibilidade.mostrar_aceite_eletronico}
+                      onChange={(e) =>
+                        updateConfigVisibilidade('mostrar_aceite_eletronico', e.target.checked)
+                      }
+                      className="rounded accent-[#DB8902]"
+                    />
+                    <span>Exibir Aceite Eletrônico</span>
+                  </label>
+                </div>
               </div>
+
+              {currentConfig.visibilidade.mostrar_secao_termos && (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-[11px] uppercase tracking-wider text-nc-warm/60 mb-1">
+                        Tag da Seção de Termos
+                      </label>
+                      <input
+                        type="text"
+                        value={currentConfig.textos.secao5_tag}
+                        onChange={(e) => updateConfigTexto('secao5_tag', e.target.value)}
+                        className="w-full h-10 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-nc-orange"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] uppercase tracking-wider text-nc-warm/60 mb-1">
+                        Título da Seção de Termos
+                      </label>
+                      <input
+                        type="text"
+                        value={currentConfig.textos.secao5_titulo}
+                        onChange={(e) => updateConfigTexto('secao5_titulo', e.target.value)}
+                        className="w-full h-10 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs font-bold text-white focus:outline-none focus:border-nc-orange"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs uppercase tracking-wider font-semibold text-nc-warm/80 mb-1.5">
+                      Termos Comerciais, SLA Operacional, Faturamento &amp; LGPD (Editável)
+                    </label>
+                    <textarea
+                      rows={7}
+                      value={currentProposta.termos_condicoes}
+                      onChange={(e) =>
+                        setCurrentProposta((p) => ({ ...p, termos_condicoes: e.target.value }))
+                      }
+                      className="w-full bg-[#0c0e12] border border-white/15 rounded-xl p-4 text-xs text-white leading-relaxed focus:outline-none focus:border-nc-orange"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs uppercase tracking-wider font-semibold text-nc-warm/80 mb-1.5">
+                      Observações Finais / Notas Personalizadas
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={currentProposta.observacoes_finais || ''}
+                      onChange={(e) =>
+                        setCurrentProposta((p) => ({ ...p, observacoes_finais: e.target.value }))
+                      }
+                      className="w-full bg-[#0c0e12] border border-white/15 rounded-xl p-3.5 text-xs text-white leading-relaxed focus:outline-none focus:border-nc-orange"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {currentConfig.visibilidade.mostrar_bloco_assinaturas && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-2 border-t border-white/10">
+                  <div>
+                    <label className="block text-[11px] uppercase tracking-wider text-nc-warm/60 mb-1">
+                      Rótulo da Assinatura Proponente (NC Turismo)
+                    </label>
+                    <input
+                      type="text"
+                      value={currentConfig.textos.assinatura_proponente_rotulo}
+                      onChange={(e) =>
+                        updateConfigTexto('assinatura_proponente_rotulo', e.target.value)
+                      }
+                      className="w-full h-10 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-nc-orange"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] uppercase tracking-wider text-nc-warm/60 mb-1">
+                      Rótulo da Assinatura do Cliente / Entidade
+                    </label>
+                    <input
+                      type="text"
+                      value={currentConfig.textos.assinatura_cliente_rotulo}
+                      onChange={(e) =>
+                        updateConfigTexto('assinatura_cliente_rotulo', e.target.value)
+                      }
+                      className="w-full h-10 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-nc-orange"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {currentConfig.visibilidade.mostrar_aceite_eletronico && (
+                <div className="pt-4 border-t border-white/10 space-y-4">
+                  <div className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                    Textos da Central Interativa de Aceite Eletrônico
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    <div>
+                      <label className="block text-[11px] text-nc-warm/60 mb-1">
+                        Selo Superior do Bloco de Aceite
+                      </label>
+                      <input
+                        type="text"
+                        value={currentConfig.aceite.badge_topo}
+                        onChange={(e) => updateConfigAceite('badge_topo', e.target.value)}
+                        className="w-full h-10 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-nc-warm/60 mb-1">
+                        Título Principal do Aceite Eletrônico
+                      </label>
+                      <input
+                        type="text"
+                        value={currentConfig.aceite.titulo}
+                        onChange={(e) => updateConfigAceite('titulo', e.target.value)}
+                        className="w-full h-10 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs font-bold text-white"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-[11px] text-nc-warm/60 mb-1">
+                        Subtítulo Explicativo do Aceite
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={currentConfig.aceite.subtitulo}
+                        onChange={(e) => updateConfigAceite('subtitulo', e.target.value)}
+                        className="w-full bg-[#0c0e12] border border-white/15 rounded-xl p-3 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-nc-warm/60 mb-1">
+                        Título Opção 1 (Aprovar)
+                      </label>
+                      <input
+                        type="text"
+                        value={currentConfig.aceite.opcao_aprovar_titulo}
+                        onChange={(e) => updateConfigAceite('opcao_aprovar_titulo', e.target.value)}
+                        className="w-full h-9 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs text-emerald-300 font-semibold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-nc-warm/60 mb-1">
+                        Descrição Opção 1 (Aprovar)
+                      </label>
+                      <input
+                        type="text"
+                        value={currentConfig.aceite.opcao_aprovar_desc}
+                        onChange={(e) => updateConfigAceite('opcao_aprovar_desc', e.target.value)}
+                        className="w-full h-9 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-nc-warm/60 mb-1">
+                        Título Opção 2 (Ajustar)
+                      </label>
+                      <input
+                        type="text"
+                        value={currentConfig.aceite.opcao_ajustar_titulo}
+                        onChange={(e) => updateConfigAceite('opcao_ajustar_titulo', e.target.value)}
+                        className="w-full h-9 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs text-amber-300 font-semibold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-nc-warm/60 mb-1">
+                        Descrição Opção 2 (Ajustar)
+                      </label>
+                      <input
+                        type="text"
+                        value={currentConfig.aceite.opcao_ajustar_desc}
+                        onChange={(e) => updateConfigAceite('opcao_ajustar_desc', e.target.value)}
+                        className="w-full h-9 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-nc-warm/60 mb-1">
+                        Texto do Botão de Confirmação
+                      </label>
+                      <input
+                        type="text"
+                        value={currentConfig.aceite.botao_aprovar_texto}
+                        onChange={(e) => updateConfigAceite('botao_aprovar_texto', e.target.value)}
+                        className="w-full h-9 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs font-bold text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-nc-warm/60 mb-1">
+                        Mensagem de Confirmação após Aceite
+                      </label>
+                      <input
+                        type="text"
+                        value={currentConfig.aceite.feedback_aprovado_texto}
+                        onChange={(e) =>
+                          updateConfigAceite('feedback_aprovado_texto', e.target.value)
+                        }
+                        className="w-full h-9 bg-[#0c0e12] border border-white/15 rounded-xl px-3 text-xs text-white"
+                      />
+                    </div>
+                    <div className="md:col-span-2">
+                      <label className="block text-[11px] text-nc-warm/60 mb-1">
+                        Texto da Caixa de Declaração / Ciência do Cliente
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={currentConfig.aceite.checkbox_ciencia_texto}
+                        onChange={(e) =>
+                          updateConfigAceite('checkbox_ciencia_texto', e.target.value)
+                        }
+                        className="w-full bg-[#0c0e12] border border-white/15 rounded-xl p-3 text-xs text-white"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="pt-4 border-t border-white/10 flex flex-wrap justify-between items-center gap-4">
@@ -1524,23 +2666,32 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
                 &larr; Voltar para Elaboração de Textos
               </button>
 
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => handleOpenSaveTemplateModal(currentProposta)}
+                  disabled={saving}
+                  className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-300 text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  <BookmarkPlus size={15} />
+                  <span>Salvar como Modelo</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => handleSaveCurrent(false)}
                   disabled={saving}
-                  className="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold cursor-pointer"
+                  className="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                 >
-                  Salvar Rascunho
+                  {saving ? 'Salvando...' : 'Salvar Rascunho'}
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSaveCurrent(true)}
                   disabled={saving}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#C8102E] to-[#DB8902] text-white font-bold text-xs uppercase tracking-wider shadow-lg hover:brightness-105 transition-all cursor-pointer"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#C8102E] to-[#DB8902] text-white font-bold text-xs uppercase tracking-wider shadow-lg hover:brightness-105 transition-all cursor-pointer disabled:opacity-50"
                 >
                   <Eye size={16} />
-                  <span>Gerar & Visualizar Apresentação Padronizada</span>
+                  <span>Gerar &amp; Visualizar Apresentação Padronizada</span>
                 </button>
               </div>
             </div>
@@ -1556,6 +2707,7 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
   return (
     <div className="space-y-6">
       {renderSendProposalModal()}
+      {renderSaveTemplateModal()}
       {/* Top Banner & Primary CTA Button */}
       <div className="bg-gradient-to-r from-[#13161f] via-[#171218] to-[#191510] border border-white/10 rounded-3xl p-6 md:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-xl">
         <div className="space-y-2 max-w-2xl">
@@ -1649,7 +2801,7 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
             <span className="text-xs uppercase tracking-wider text-nc-warm/50 font-semibold block mb-1">
               Total de Propostas
             </span>
-            <span className="text-2xl font-bold text-white">{propostas.length}</span>
+            <span className="text-2xl font-bold text-white">{regularPropostas.length}</span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-nc-orange/10 border border-nc-orange/20 text-nc-orange flex items-center justify-center">
             <FileText size={20} />
@@ -1662,7 +2814,7 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
               Enviadas / Em Negociação
             </span>
             <span className="text-2xl font-bold text-blue-400">
-              {propostas.filter((p) => p.status === 'enviada' || p.status === 'em_negociacao').length}
+              {regularPropostas.filter((p) => p.status === 'enviada' || p.status === 'em_negociacao').length}
             </span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
@@ -1676,7 +2828,7 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
               Propostas Aprovadas
             </span>
             <span className="text-2xl font-bold text-emerald-400">
-              {propostas.filter((p) => p.status === 'aprovada').length}
+              {regularPropostas.filter((p) => p.status === 'aprovada').length}
             </span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center">
@@ -1687,15 +2839,88 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
         <div className="bg-[#0c0e12] border border-white/10 p-5 rounded-2xl flex items-center justify-between">
           <div>
             <span className="text-xs uppercase tracking-wider text-nc-warm/50 font-semibold block mb-1">
-              Ativos no Catálogo NC
+              Modelos Reutilizáveis
             </span>
-            <span className="text-sm font-bold text-nc-orange">7 Módulos Consultivos</span>
+            <span className="text-2xl font-bold text-amber-300">{templatePropostas.length}</span>
           </div>
           <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center">
-            <Layers size={20} />
+            <LayoutTemplate size={20} />
           </div>
         </div>
       </div>
+
+      {/* Modelos Reutilizáveis Salvos (Sindicatos, Associações, Corporativo) */}
+      {templatePropostas.length > 0 && (
+        <div className="bg-[#0c0e12] border border-amber-500/25 rounded-3xl p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm md:text-base font-bold text-white flex items-center gap-2">
+                <LayoutTemplate size={17} className="text-amber-400" />
+                <span>Modelos Reutilizáveis Salvos</span>
+              </h3>
+              <p className="text-xs text-nc-warm/60 mt-0.5">
+                Clique em <strong>Usar Modelo</strong> para iniciar uma nova proposta mantendo toda a estrutura e alterando apenas o próximo cliente.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {templatePropostas.map((tpl) => {
+              const activeMods = (tpl.modulos || []).filter((m) => m.selecionado).length;
+              return (
+                <div
+                  key={tpl.id}
+                  className="p-4 rounded-2xl bg-[#13161c] border border-white/10 hover:border-amber-400/40 flex flex-col justify-between gap-3 transition-all"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-mono font-bold uppercase">
+                        <LayoutTemplate size={11} /> Modelo
+                      </span>
+                      <span className="text-[11px] font-mono text-nc-warm/50">
+                        {activeMods} módulos ativos
+                      </span>
+                    </div>
+                    <h4 className="text-sm font-bold text-white">
+                      {tpl.modelo_nome || tpl.cliente_nome}
+                    </h4>
+                    <p className="text-xs text-nc-warm/65 line-clamp-1">
+                      {tpl.titulo_apresentacao}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => handleUseTemplate(tpl)}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#C8102E] to-[#DB8902] text-white text-xs font-bold uppercase tracking-wider hover:brightness-105 cursor-pointer"
+                    >
+                      <Plus size={14} />
+                      <span>Usar Modelo</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleEditProposta(tpl)}
+                      className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white cursor-pointer"
+                      title="Editar estrutura do modelo"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteProposta(tpl.id, true)}
+                      className="p-2 rounded-xl bg-white/5 hover:bg-red-500/15 text-nc-warm/60 hover:text-red-400 cursor-pointer"
+                      title="Excluir modelo"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Search & Filter Bar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-[#0c0e12] border border-white/10 p-4 rounded-2xl">
@@ -1818,6 +3043,16 @@ export const AdminPropostasManager: React.FC<AdminPropostasManagerProps> = ({ no
                 >
                   <Edit3 size={14} />
                   <span>Editar</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleOpenSaveTemplateModal(prop)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/30 text-amber-300 text-xs font-bold transition-colors cursor-pointer"
+                  title="Salvar esta proposta estruturada como modelo reutilizável"
+                >
+                  <BookmarkPlus size={14} />
+                  <span>Salvar Modelo</span>
                 </button>
 
                 <button

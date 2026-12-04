@@ -955,10 +955,148 @@ export interface PropostaItemComercial {
   observacao?: string;
 }
 
+export interface PropostaSecoesVisibilidade {
+  mostrar_validade: boolean;
+  mostrar_dados_cliente_capa: boolean;
+  mostrar_dados_consultor_capa: boolean;
+  mostrar_secao_executiva: boolean;
+  mostrar_secao_modulos: boolean;
+  mostrar_secao_implantacao: boolean;
+  mostrar_secao_comercial: boolean;
+  mostrar_tabela_itens_comerciais: boolean;
+  mostrar_secao_termos: boolean;
+  mostrar_bloco_assinaturas: boolean;
+  mostrar_aceite_eletronico: boolean;
+}
+
+export interface PropostaSecoesTextos {
+  capa_badge: string;
+  capa_selo_nc: string;
+  capa_preparado_para: string;
+  capa_titulo_cliente: string;
+  capa_titulo_consultor: string;
+  secao1_tag: string;
+  secao1_titulo: string;
+  secao1_diagnostico_titulo: string;
+  secao1_objetivos_titulo: string;
+  secao2_tag: string;
+  secao2_titulo: string;
+  secao2_subtitulo: string;
+  secao3_tag: string;
+  secao3_titulo: string;
+  secao4_tag: string;
+  secao4_titulo: string;
+  secao4_beneficio_titulo: string;
+  secao5_tag: string;
+  secao5_titulo: string;
+  secao5_notas_titulo: string;
+  assinatura_proponente_rotulo: string;
+  assinatura_cliente_rotulo: string;
+}
+
+export interface PropostaAceiteCustomizacao {
+  badge_topo: string;
+  titulo: string;
+  subtitulo: string;
+  opcao_aprovar_titulo: string;
+  opcao_aprovar_desc: string;
+  opcao_ajustar_titulo: string;
+  opcao_ajustar_desc: string;
+  opcao_recusar_titulo: string;
+  opcao_recusar_desc: string;
+  checkbox_ciencia_texto: string;
+  botao_aprovar_texto: string;
+  feedback_aprovado_texto: string;
+}
+
+export interface PropostaConfigPersonalizacao {
+  visibilidade: PropostaSecoesVisibilidade;
+  textos: PropostaSecoesTextos;
+  aceite: PropostaAceiteCustomizacao;
+}
+
+export const DEFAULT_PROPOSTA_CONFIG: PropostaConfigPersonalizacao = {
+  visibilidade: {
+    mostrar_validade: true,
+    mostrar_dados_cliente_capa: true,
+    mostrar_dados_consultor_capa: true,
+    mostrar_secao_executiva: true,
+    mostrar_secao_modulos: true,
+    mostrar_secao_implantacao: true,
+    mostrar_secao_comercial: true,
+    mostrar_tabela_itens_comerciais: true,
+    mostrar_secao_termos: true,
+    mostrar_bloco_assinaturas: true,
+    mostrar_aceite_eletronico: true,
+  },
+  textos: {
+    capa_badge: 'Proposta Técnica & Comercial Consultiva',
+    capa_selo_nc: 'Desde 1989 · Soluções Corporativas',
+    capa_preparado_para: 'Apresentação Preparada Para',
+    capa_titulo_cliente: 'Dados da Organização Cliente',
+    capa_titulo_consultor: 'Atendimento Executivo NC Turismo',
+    secao1_tag: 'Visão Executiva & Diagnóstico Consultivo',
+    secao1_titulo: 'Entendimento do Cenário e Compromisso NC Turismo',
+    secao1_diagnostico_titulo: 'Diagnóstico Operacional & Oportunidade de Eficiência',
+    secao1_objetivos_titulo: 'Metas & Pilares de Valor',
+    secao2_tag: 'Arquitetura de Soluções, Ativos & Programas',
+    secao2_titulo: 'O Que a NC Turismo Entrega para Sua Operação',
+    secao2_subtitulo:
+      'Escopo consultivo e tecnológico selecionado especificamente para atender às demandas de mobilidade, benefícios e governança.',
+    secao3_tag: 'Implantação & Onboarding',
+    secao3_titulo: 'Transição Segura e Parametrização Assistida',
+    secao4_tag: 'Proposta Comercial & Condições de Parceria',
+    secao4_titulo: 'Estrutura de Investimento e Benefícios Inclusos',
+    secao4_beneficio_titulo: 'Vantagem Exclusiva na Aprovação desta Proposta',
+    secao5_tag: 'Termos Comerciais, SLA Operacional & Governança',
+    secao5_titulo: 'Termos Gerais e Garantias de Nível de Serviço',
+    secao5_notas_titulo: 'Nota Consultiva Adicional:',
+    assinatura_proponente_rotulo: 'Proponente · NC Turismo (Desde 1989)',
+    assinatura_cliente_rotulo: 'De Acordo / Aceite do Cliente',
+  },
+  aceite: {
+    badge_topo: 'Formalização Digital da Proposta',
+    titulo: 'Deseja Aprovar esta Proposta ou Solicitar Ajustes?',
+    subtitulo:
+      'Registre abaixo sua decisão para que nossa equipe executiva dê sequência ao atendimento ou realize eventuais adequações no escopo.',
+    opcao_aprovar_titulo: '1. Aceitar Proposta',
+    opcao_aprovar_desc: 'Aprovar condições e seguir com a ativação',
+    opcao_ajustar_titulo: '2. Solicitar Ajustes',
+    opcao_ajustar_desc: 'Revisar escopo, condições ou tirar dúvidas',
+    opcao_recusar_titulo: '3. Não Aprovar Agora',
+    opcao_recusar_desc: 'Declinar ou adiar parceria para outro momento',
+    checkbox_ciencia_texto:
+      'Declaro estar de acordo com o escopo e as condições apresentadas nesta proposta, autorizando o contato da equipe NC Turismo para formalização e próximos passos.',
+    botao_aprovar_texto: 'Confirmar Aceite da Proposta',
+    feedback_aprovado_texto:
+      'Aceite digital registrado com sucesso! Nossa equipe executiva já foi notificada para iniciar os próximos passos.',
+  },
+};
+
+/** Mescla com segurança a configuração salva com os textos e flags padrão */
+export const resolvePropostaConfig = (
+  raw?: Partial<PropostaConfigPersonalizacao> | null
+): PropostaConfigPersonalizacao => ({
+  visibilidade: {
+    ...DEFAULT_PROPOSTA_CONFIG.visibilidade,
+    ...(raw?.visibilidade || {}),
+  },
+  textos: {
+    ...DEFAULT_PROPOSTA_CONFIG.textos,
+    ...(raw?.textos || {}),
+  },
+  aceite: {
+    ...DEFAULT_PROPOSTA_CONFIG.aceite,
+    ...(raw?.aceite || {}),
+  },
+});
+
 export interface PropostaComercial {
   id: string;
   codigo_proposta: string; // Ex: "NC-PROP-2026-001"
   status: 'rascunho' | 'enviada' | 'em_negociacao' | 'aprovada' | 'arquivada';
+  is_modelo?: boolean;
+  modelo_nome?: string | null;
   
   // Dados do Cliente & Padronização Visual
   cliente_nome: string;
@@ -977,7 +1115,8 @@ export interface PropostaComercial {
   consultor_email: string;
   consultor_telefone: string;
   data_emissao: string;
-  validade_dias: number;
+  validade_dias?: number | null;
+  validade_texto?: string | null;
 
   // Textos Editáveis da Proposta (Elaboração Consultiva)
   titulo_apresentacao: string;
@@ -999,6 +1138,9 @@ export interface PropostaComercial {
   beneficio_especial_destaque?: string; // Ex: "Até 12 meses de benefícios para sua empresa + Cupons Mensais"
   termos_condicoes: string;
   observacoes_finais?: string;
+
+  // Personalização flexível de seções (títulos, visibilidade e aceite eletrônico)
+  config_personalizacao?: PropostaConfigPersonalizacao;
 
   created_at: string;
   updated_at: string;
@@ -1045,10 +1187,10 @@ export const DEFAULT_PROPOSTA_MODULOS: PropostaModulo[] = [
     id: 'mod-agenciamento-consultivo',
     codigo: '03',
     categoria: 'agenciamento',
-    titulo: 'Agenciamento Consultivo de Viagens 360° (37 Anos de Atuação)',
+    titulo: 'Agenciamento Consultivo de Viagens 360° (Desde 1989)',
     subtitulo: 'Inteligência tarifária, negociações exclusivas e operação corporativa completa',
     ativo_programa: 'Consultoria Sênior NC Turismo · Aéreo, Hotelaria, Locação & Grupos',
-    descricao: 'Mais do que tecnologia, entregamos curadoria humana e força de negociação construída em 37 anos de mercado. Atuamos ativamente na redução do custo médio por viagem (ticket médio) da sua empresa.',
+    descricao: 'Mais do que tecnologia, entregamos curadoria humana e força de negociação construída desde 1989 no mercado brasileiro. Atuamos ativamente na redução do custo médio por viagem (ticket médio) da sua empresa.',
     entregaveis: [
       'Emissão e gestão completa de passagens aéreas nacionais e internacionais, hotelaria, locação de veículos e transfers',
       'Negociação e aplicação de acordos corporativos tripartites com companhias aéreas e redes de hotéis',
@@ -1056,7 +1198,7 @@ export const DEFAULT_PROPOSTA_MODULOS: PropostaModulo[] = [
       'Logística especializada para eventos corporativos, treinamentos, feiras e deslocamento de equipes técnicas'
     ],
     selecionado: true,
-    destaque: '37 anos de solidez e condições comerciais diferenciadas'
+    destaque: 'Solidez Desde 1989 e condições comerciais diferenciadas'
   },
   {
     id: 'mod-pagamentos-backoffice',
@@ -1228,6 +1370,9 @@ CREATE TABLE IF NOT EXISTS public.propostas_comerciais (
   consultor_telefone TEXT,
   data_emissao TEXT NOT NULL,
   validade_dias INT DEFAULT 15,
+  validade_texto TEXT,
+  is_modelo BOOLEAN NOT NULL DEFAULT false,
+  modelo_nome TEXT,
 
   -- Conteudo Consultivo e Textos Editaveis
   titulo_apresentacao TEXT NOT NULL,
@@ -1249,6 +1394,7 @@ CREATE TABLE IF NOT EXISTS public.propostas_comerciais (
   beneficio_especial_destaque TEXT,
   termos_condicoes TEXT,
   observacoes_finais TEXT,
+  config_personalizacao JSONB DEFAULT '{}'::jsonb,
 
   created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
@@ -1302,8 +1448,8 @@ export const INITIAL_PROPOSTAS_COMERCIAIS: PropostaComercial[] = [
     data_emissao: new Date().toISOString().slice(0, 10),
     validade_dias: 15,
     titulo_apresentacao: 'Proposta de Gestão Consultiva de Viagens, Despesas & Ativos Tecnológicos',
-    subtitulo_apresentacao: 'Da primeira reserva à gestão completa: governança financeira, tecnologia OBT/Expense integrada ao seu ERP e suporte humano 24/7 com a solidez de 37 anos da NC Turismo.',
-    carta_introducao: 'Prezada Diretoria,\n\nÉ uma honra apresentar a proposta estruturada da NC Turismo para modernizar e otimizar a gestão de viagens e despesas corporativas da sua organização.\n\nCom 37 anos de atuação sólida no mercado brasileiro, combinamos plataformas tecnológicas líderes (OBT, Expense Management e BI Executivo) a um atendimento consultivo 100% próprio. Nosso compromisso é transformar o centro de despesas de mobilidade da sua empresa em uma operação enxuta, auditável, previsível e geradora de economia real (saving).',
+    subtitulo_apresentacao: 'Da primeira reserva à gestão completa: governança financeira, tecnologia OBT/Expense integrada ao seu ERP e suporte humano 24/7 com a solidez da NC Turismo Desde 1989.',
+    carta_introducao: 'Prezada Diretoria,\n\nÉ uma honra apresentar a proposta estruturada da NC Turismo para modernizar e otimizar a gestão de viagens e despesas corporativas da sua organização.\n\nAtuando Desde 1989 no mercado brasileiro, combinamos plataformas tecnológicas líderes (OBT, Expense Management e BI Executivo) a um atendimento consultivo 100% próprio. Nosso compromisso é transformar o centro de despesas de mobilidade da sua empresa em uma operação enxuta, auditável, previsível e geradora de economia real (saving).',
     diagnostico_cenario: 'Identificamos que empresas em expansão frequentemente enfrentam desafios como: descentralização de solicitações, falta de visibilidade em tempo real por centro de custo, retrabalho manual na conferência de notas/reembolsos e perda de prazos tarifários por ausência de fluxos ágeis de aprovação. Nossa arquitetura consultiva elimina esses gargalos já nas primeiras semanas de implantação.',
     objetivos_estrategicos: [
       'Reduzir entre 15% e 28% o custo médio das viagens através de compras planejadas, acordos corporativos e engenharia tarifária',
@@ -1444,10 +1590,32 @@ export const registerPropostaClientDecision = async (params: {
 
 export const savePropostaComercial = async (proposta: PropostaComercial): Promise<{ proposta: PropostaComercial; syncedSupabase: boolean; errorMsg?: string }> => {
   const now = new Date().toISOString();
+  const cleanModulos: PropostaModulo[] = (proposta.modulos || []).map((mod) => ({
+    ...mod,
+    titulo: (mod.titulo || '').trim(),
+    subtitulo: (mod.subtitulo || '').trim(),
+    ativo_programa: (mod.ativo_programa || '').trim(),
+    descricao: (mod.descricao || '').trim(),
+    destaque: mod.destaque !== undefined ? mod.destaque.trim() : undefined,
+    entregaveis: (mod.entregaveis || []).map((line) => line.trim()).filter(Boolean),
+  }));
+
   const payload: PropostaComercial = {
     ...proposta,
     codigo_proposta: (proposta.codigo_proposta || '').trim(),
     cliente_nome: (proposta.cliente_nome || '').trim(),
+    is_modelo: Boolean(proposta.is_modelo),
+    modelo_nome: proposta.modelo_nome?.trim() || null,
+    validade_dias:
+      proposta.validade_dias === null || proposta.validade_dias === undefined
+        ? null
+        : Number(proposta.validade_dias),
+    validade_texto: proposta.validade_texto?.trim() || null,
+    objetivos_estrategicos: (proposta.objetivos_estrategicos || [])
+      .map((item) => item.trim())
+      .filter(Boolean),
+    modulos: cleanModulos,
+    config_personalizacao: resolvePropostaConfig(proposta.config_personalizacao),
     updated_at: now,
     created_at: proposta.created_at || now
   };
